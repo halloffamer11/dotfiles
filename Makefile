@@ -69,7 +69,7 @@ CONFIG_PACKAGES ?= $(sort $(COMMON_PACKAGES) $(PROFILE_PACKAGES))
 # Packages under stow/ this profile leaves out, named so a skipped one is a choice, not a surprise.
 UNSELECTED_PACKAGES = $(filter-out $(CONFIG_PACKAGES) hammerspoon herdr-app,$(notdir $(wildcard $(CURDIR)/stow/*)))
 SKILL_AGENTS ?= claude-code codex antigravity-cli
-PERSONAL_PACK_NAMES = facebook-marketplace google-access
+PERSONAL_PACK_NAMES = facebook-marketplace google-access product-research
 ifeq ($(origin PERSONAL_SKILLS),undefined)
 CORE_SKILLS ?= council fresh-context skillsmith toolsmith
 PERSONAL_PACK_SKILLS ?= $(PERSONAL_PACK_NAMES)
