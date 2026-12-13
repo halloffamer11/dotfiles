@@ -9,3 +9,36 @@ skills = { facebook-marketplace = true, google-access = true, product-research =
 [packs.humanizer]
 repo = "blader/humanizer"
 skills = { humanizer = true }
+
+# The public engineering and productivity skills in the upstream plugin.
+[packs.mattpocock]
+repo = "mattpocock/skills"
+
+[packs.mattpocock.skills]
+ask-matt = true
+code-review = true
+codebase-design = true
+diagnosing-bugs = true
+domain-modeling = true
+grill-me = true
+grill-with-docs = true
+grilling = true
+handoff = true
+implement = true
+implement-spec = true
+improve-codebase-architecture = true
+pr = true
+prototype = true
+research = true
+retro = true
+setup-matt-pocock-skills = true
+tdd = true
+teach = true
+to-questionnaire = true
+to-spec = true
+to-tickets = true
+triage = true
+wait-what = true
+wayfinder = true
+wizard = true
+writing-for-agents = true

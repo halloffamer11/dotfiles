@@ -29,13 +29,17 @@ check "without brew: no hunk-review link" test ! -e "$h/.claude/skills/hunk-revi
 log=$(cat "$h/npx.log")
 check "humanizer comes from its upstream, unpinned" \
   sh -c 'printf "%s\n" "$1" | grep -q -- "skills@latest add blader/humanizer --skill humanizer "' _ "$log"
+check "the Matt Pocock Pack includes wait-what and both skill groups" \
+  has "$log" 'add mattpocock/skills --skill ask-matt .* wait-what .* writing-for-agents --agent'
+check "a disabled Matt Pocock Pack skips its installer" \
+  sh -c '! make -n -C "$1" externals MATTPOCOCK_SKILLS= | grep -q "add mattpocock/skills"' _ "$REPO"
 check "the Herdr TUI skill is not installed" sh -c '! printf "%s\n" "$1" | grep -q herdrdev/herdr' _ "$log"
 check "the core Pack supplies the Stow core skills" \
   has "$log" 'add halloffamer11/skills --skill council fresh-context skillsmith toolsmith --agent'
 check "the personal Pack supplies Marketplace, google-access and product-research" \
   has "$log" 'add halloffamer11/skills-personal --skill facebook-marketplace google-access product-research --agent'
 check "all sources install into the three Harnesses" \
-  [ "$(printf '%s\n' "$log" | grep -c -- '--agent claude-code codex antigravity-cli -g -y$')" -eq 3 ]
+  [ "$(printf '%s\n' "$log" | grep -c -- '--agent claude-code codex antigravity-cli -g -y$')" -eq 4 ]
 STUB_LOG="$h/updates.log" HOME="$h" PATH="$stubs:$BASE_PATH" \
   make -s -C "$REPO" external-updates >/dev/null || bad "refresh declared sources"
 check "external-updates refreshes from the same declared sources" cmp "$h/npx.log" "$h/updates.log"
@@ -45,7 +49,7 @@ STUB_LOG="$h/legacy.log" HOME="$h" PATH="$stubs:$BASE_PATH" \
   make -s -C "$REPO" external-updates PERSONAL_SKILLS=toolsmith >/dev/null || bad "legacy subset"
 legacy=$(cat "$h/legacy.log")
 check "a former one-Pack override retains its core selection" has "$legacy" 'add halloffamer11/skills --skill toolsmith --agent'
-check "an empty personal selection skips its installer" test "$(wc -l < "$h/legacy.log")" -eq 2
+check "an empty personal selection skips its installer" test "$(wc -l < "$h/legacy.log")" -eq 3
 
 STUB_LOG="$h/personal.log" HOME="$h" PATH="$stubs:$BASE_PATH" \
   make -s -C "$REPO" external-updates PERSONAL_SKILLS=facebook-marketplace >/dev/null || bad "personal-only override"

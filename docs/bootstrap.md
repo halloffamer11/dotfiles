@@ -120,6 +120,13 @@ Run these from any directory, the same on every profile:
   `halloffamer11/skills` and `PERSONAL_PACK_SKILLS` for `facebook-marketplace`, `google-access` and `product-research` from
   `halloffamer11/skills-personal`. Existing `PERSONAL_SKILLS` overrides keep their combined selection. An empty list skips its Pack.
   Humanizer comes from `blader/humanizer`.
+- `make -C ~/dotfiles mattpocock-skills` refreshes just the engineering and
+  productivity skills from `mattpocock/skills`, including `wait-what`.
+  Both installers use the explicit list in `home/.chezmoidata/packs.toml`.
+  Select the `mattpocock` Pack on existing chezmoi installations. If you
+  use a provider plugin for the same skills, choose one installation method
+  per provider to avoid duplicates. Set `MATTPOCOCK_SKILLS=` in `local.mk`
+  to skip this Pack in Make.
 - `make -C ~/dotfiles test-bootstrap` runs the isolated-home checks for every profile.
   It needs GNU Stow and never touches your own home.
 

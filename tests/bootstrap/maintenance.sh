@@ -23,6 +23,7 @@ export DOCTOR_UPSTREAM=
 stub=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-stub.XXXXXX")
 printf '#!/bin/sh\nexit 0\n' > "$stub/gitleaks"; chmod +x "$stub/gitleaks"
 
+pocock=$(make -s -n -C "$REPO" mattpocock-skills | sed -n 's/.*--skill \(.*\) --agent .*/\1/p')
 for profile in macos omarchy linux; do
   h=$(fresh_home)
   out=$(make -s -C "$REPO" doctor PROFILE=$profile HOME="$h" 2>&1); rc=$?
@@ -32,7 +33,7 @@ for profile in macos omarchy linux; do
   check "$profile: doctor writes nothing" [ -z "$(find "$h" -mindepth 1)" ]
 
   make -s -C "$REPO" configs PROFILE=$profile HOME="$h" >/dev/null 2>&1
-  for s in humanizer council facebook-marketplace google-access product-research fresh-context skillsmith toolsmith; do mkdir -p "$h/.agents/skills/$s"; done
+  for s in $pocock humanizer council facebook-marketplace google-access product-research fresh-context skillsmith toolsmith; do mkdir -p "$h/.agents/skills/$s"; done
   out=$(PATH="$stub:$PATH" make -s -C "$REPO" doctor PROFILE=$profile HOME="$h" 2>&1); rc=$?
   # a missing prerequisite (no brew in this container) is the one thing allowed to remain
   rest=$(printf '%s\n' "$out" | grep ACTION | grep -v "missing prerequisites")
@@ -41,6 +42,10 @@ for profile in macos omarchy linux; do
   ln -s "$REPO/stow/gone" "$h/.config/gone"
   out=$(make -s -C "$REPO" doctor PROFILE=$profile HOME="$h" 2>&1)
   check "$profile: a broken link into the repo is reported" has "$out" "  $h/.config/gone"
+  rmdir "$h/.agents/skills/wait-what"
+  out=$(make -s -C "$REPO" doctor PROFILE=$profile HOME="$h" 2>&1)
+  check "$profile: missing wait-what is reported" has "$out" "not installed: wait-what"
+  mkdir "$h/.agents/skills/wait-what"
   rm -rf "$h/.agents/skills/humanizer"
   out=$(make -s -C "$REPO" doctor PROFILE=$profile HOME="$h" 2>&1)
   check "$profile: a declared skill that is gone is reported" has "$out" "not installed: humanizer"

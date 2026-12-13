@@ -69,6 +69,8 @@ CONFIG_PACKAGES ?= $(sort $(COMMON_PACKAGES) $(PROFILE_PACKAGES))
 # Packages under stow/ this profile leaves out, named so a skipped one is a choice, not a surprise.
 UNSELECTED_PACKAGES = $(filter-out $(CONFIG_PACKAGES) hammerspoon herdr-app,$(notdir $(wildcard $(CURDIR)/stow/*)))
 SKILL_AGENTS ?= claude-code codex antigravity-cli
+# Share the explicit selection with chezmoi. Skip experimental and retired skills.
+MATTPOCOCK_SKILLS ?= $(shell awk '/^\[/{pack=($$0=="[packs.mattpocock.skills]")} pack && $$2=="=" && $$3=="true"{print $$1}' home/.chezmoidata/packs.toml)
 PERSONAL_PACK_NAMES = facebook-marketplace google-access product-research
 ifeq ($(origin PERSONAL_SKILLS),undefined)
 CORE_SKILLS ?= council fresh-context skillsmith toolsmith
@@ -176,7 +178,13 @@ skills:
 	@[ -L $(HOME)/.claude/agents ] && rm $(HOME)/.claude/agents || true
 	mkdir -p $(HOME)/.claude/agents && (cd $(CURDIR)/agents && stow -t $(HOME)/.claude/agents -R agents)
 
-externals:
+.PHONY: mattpocock-skills
+mattpocock-skills:
+ifneq ($(strip $(MATTPOCOCK_SKILLS)),)
+	$(SKILLS_CLI) add mattpocock/skills --skill $(MATTPOCOCK_SKILLS) --agent $(SKILL_AGENTS) -g -y
+endif
+
+externals: mattpocock-skills
 	@# These declarations are desired state: add installs a missing skill and refreshes an existing one.
 ifneq ($(strip $(CORE_SKILLS)),)
 	$(SKILLS_CLI) add halloffamer11/skills --skill $(CORE_SKILLS) --agent $(SKILL_AGENTS) -g -y
@@ -200,7 +208,7 @@ endif
 # Writes nothing. Exits non-zero when it prints an ACTION line.
 doctor:
 	@PLAN="$$(MAKEFLAGS= make -s --no-print-directory -C $(CURDIR) configs-plan PROFILE=$(PROFILE) HOME=$(HOME) CONFIG_PACKAGES='$(CONFIG_PACKAGES)' 2>&1)" \
-	REPO=$(CURDIR) PROFILE=$(PROFILE) HOME=$(HOME) SKILLS="humanizer $(CORE_SKILLS) $(PERSONAL_PACK_SKILLS)" \
+	REPO=$(CURDIR) PROFILE=$(PROFILE) HOME=$(HOME) SKILLS="humanizer $(CORE_SKILLS) $(PERSONAL_PACK_SKILLS) $(MATTPOCOCK_SKILLS)" \
 	UPSTREAM="$(DOCTOR_UPSTREAM)" \
 	NEEDS="$(if $(filter macos,$(PROFILE)),brew git make stow node npm,$(LINUX_NEEDS))" sh $(CURDIR)/scripts/doctor.sh
 
