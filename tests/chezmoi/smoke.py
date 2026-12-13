@@ -126,7 +126,7 @@ def smoke(temp):
         assert "eza" not in installed  # pacman provides it on Omarchy
         omarchy = Path("/etc/mise/conf.d/omarchy-tools.toml")
         if omarchy.exists():
-            assert not installed.keys() & tomllib.loads(omarchy.read_text())["tools"].keys()
+            assert not installed.keys() & tomllib.loads(omarchy.read_text()).get("tools", {}).keys()
     linux = ["--override-data", '{"platform":"linux"}']
     linux_config = run("chezmoi", *linux, "cat", str(home / ".config/mise/conf.d/50-belt.toml"))
     assert "eza" in tomllib.loads(linux_config)["tools"]  # no pacman lookup on plain Linux

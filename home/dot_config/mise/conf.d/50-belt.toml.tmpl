@@ -3,7 +3,7 @@
 {{- /* On Omarchy the Platform owns a tool that its mise config or pacman already provides. */ -}}
 {{- if eq .platform "omarchy" -}}
   {{- if stat $system -}}
-    {{- range $name, $_ := (include $system | fromToml).tools -}}
+    {{- range $name, $_ := get (include $system | fromToml) "tools" | default dict -}}
       {{- $_ := unset $tools $name -}}
     {{- end -}}
   {{- end -}}
