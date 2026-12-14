@@ -41,7 +41,8 @@
 #     machine-local agents can sit alongside; an agent added by a pull appears after the next `make skills`
 #   - Recipes must be indented with a literal TAB (make syntax rule)
 #   - Idempotency lives in the tools: `brew bundle` no-ops when satisfied; `stow -R` re-syncs
--include local.mk
+LOCAL_MK ?= local.mk
+-include $(LOCAL_MK)
 
 # The configuration every profile takes: nothing in it needs macOS or Omarchy.
 COMMON_PACKAGES := claude git nvim starship yazi
@@ -74,7 +75,8 @@ MATTPOCOCK_SKILLS ?= $(shell awk '/^\[/{pack=($$0=="[packs.mattpocock.skills]")}
 PERSONAL_PACK_NAMES = facebook-marketplace google-access product-research
 ifeq ($(origin PERSONAL_SKILLS),undefined)
 CORE_SKILLS ?= council fresh-context skillsmith toolsmith
-PERSONAL_PACK_SKILLS ?= $(PERSONAL_PACK_NAMES)
+# Personal procedures require a selection in local.mk or on the command line.
+PERSONAL_PACK_SKILLS ?=
 else
 # Existing local.mk files selected both Packs with this single variable.
 CORE_SKILLS ?= $(filter-out $(PERSONAL_PACK_NAMES),$(PERSONAL_SKILLS))
@@ -143,7 +145,7 @@ endif
 	@# stow -R unlinks before relinking; a Hyprland reload landing in that
 	@# window raises a persistent "config has errors" overlay that outlives
 	@# the restow. Reloading here clears it. No-op without hyprctl (macOS).
-	@if command -v hyprctl >/dev/null 2>&1; then hyprctl reload >/dev/null; fi
+	@if [ -z "$(BOOTSTRAP_TEST)" ] && command -v hyprctl >/dev/null 2>&1; then hyprctl reload >/dev/null; fi
 
 # What `configs` would do, without doing it: stow's simulation lists each link it would
 # make and each existing file in the way, and the two hand-made links are checked the same way.
@@ -230,6 +232,8 @@ meeting-notes:
 	swift build -c debug --package-path $(CURDIR)/tools/meeting-notes --scratch-path $(MEETING_NOTES_BUILD)
 	install $(MEETING_NOTES_BUILD)/out/Products/Debug/meeting-asr $(HOME)/.local/bin/meeting-asr
 
+test-bootstrap: export BOOTSTRAP_TEST = 1
+test-bootstrap: export LOCAL_MK = /dev/null
 test-bootstrap:
 	@for t in $(CURDIR)/tests/bootstrap/*.sh; do sh "$$t" || exit 1; done
 

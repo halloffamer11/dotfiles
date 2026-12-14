@@ -22,8 +22,7 @@ authored skills from the core Pack (`halloffamer11/skills`) and the personal Pac
 ## Where state lives
 
 - Bootstrap and maintenance: `.scratch/dotfiles-bootstrap/issues/`.
-- Next-generation layout (chezmoi and the rest): the planning repo
-  `~/Documents/dotfiles-refactor`.
+- Keep the checkout path for the separate provisioning design machine-local.
 - A ticket's `**Status:**` line names each open box that waits on the user.
 - Settled decisions: `docs/adr/` (none yet). Do not reopen one.
 

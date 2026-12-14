@@ -36,10 +36,13 @@ check "a disabled Matt Pocock Pack skips its installer" \
 check "the Herdr TUI skill is not installed" sh -c '! printf "%s\n" "$1" | grep -q herdrdev/herdr' _ "$log"
 check "the core Pack supplies the Stow core skills" \
   has "$log" 'add halloffamer11/skills --skill council fresh-context skillsmith toolsmith --agent'
-check "the personal Pack supplies Marketplace, google-access and product-research" \
-  has "$log" 'add halloffamer11/skills-personal --skill facebook-marketplace google-access product-research --agent'
+check "work defaults skip all personal skills" sh -c '! grep -Eq "skills-personal|facebook-marketplace|google-access|product-research" "$1"' _ "$h/npx.log"
+STUB_LOG="$h/opt-in.log" HOME="$h" PATH="$stubs:$BASE_PATH" \
+  make -s -C "$REPO" externals PERSONAL_PACK_SKILLS=google-access >/dev/null || bad "opt in"
+check "a single personal skill can be selected" grep -q 'skills-personal --skill google-access --agent' "$h/opt-in.log"
+check "opting in to one skill does not install Marketplace" sh -c '! grep -q facebook-marketplace "$1"' _ "$h/opt-in.log"
 check "all sources install into the three Harnesses" \
-  [ "$(printf '%s\n' "$log" | grep -c -- '--agent claude-code codex antigravity-cli -g -y$')" -eq 4 ]
+  [ "$(printf '%s\n' "$log" | grep -c -- '--agent claude-code codex antigravity-cli -g -y$')" -eq 3 ]
 STUB_LOG="$h/updates.log" HOME="$h" PATH="$stubs:$BASE_PATH" \
   make -s -C "$REPO" external-updates >/dev/null || bad "refresh declared sources"
 check "external-updates refreshes from the same declared sources" cmp "$h/npx.log" "$h/updates.log"

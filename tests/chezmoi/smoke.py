@@ -70,13 +70,14 @@ def smoke(temp):
             shutil.copytree(src, dest)
         else:
             shutil.copyfile(src, dest)
-    for skill in ("sample", "site", "site-edit"):
+    for skill in ("sample", "site", "site-edit", "optional"):
         write(pack / "skills" / skill / "SKILL.md", f"---\nname: {skill}\n---\nFixture\n")
     run("git", "init", "-q", "-b", "main", cwd=pack)
     commit(pack)
     commit_pack = f'repo = {json.dumps(str(pack))}\n'
     write(upstream / "home/.chezmoidata/packs.toml",
-          "[packs.core]\n" + commit_pack + "skills = { sample = true }\n")
+          "[packs.core]\n" + commit_pack + "skills = { sample = true }\n"
+          "[packs.personal]\n" + commit_pack + "skills = { optional = true }\n")
     write(site / "skills.toml", "[packs.extra]\n" + commit_pack + "skills = { site = true }\n")
     write(site / "rules.md", "Fixture Site kit rules.\n")
     write(site / "mise.toml", '[tools]\nfixture = "latest"\n')
@@ -99,6 +100,8 @@ def smoke(temp):
     run("chezmoi", "init", "--promptDefaults", "--no-tty", "--promptString",
         "T3 Antigravity instance IDs (space-separated)=antigravity secondary")
     run("chezmoi", "apply", "--no-tty")
+    assert not (home / ".agents/skills/optional").exists()
+    assert set(json.loads(run("chezmoi", "execute-template", "{{ .selectedPacks | toJson }}"))) == {"core", "extra"}
     assert managed_skill.read_text() == (pack / "skills/sample/SKILL.md").read_text()
     saved = managed_skill.read_bytes()
     shutil.copy2(backup, managed_skill)

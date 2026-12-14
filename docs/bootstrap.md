@@ -119,6 +119,9 @@ Run these from any directory, the same on every profile:
   and Antigravity CLI. In `local.mk`, use `CORE_SKILLS` for names from
   `halloffamer11/skills` and `PERSONAL_PACK_SKILLS` for `facebook-marketplace`, `google-access` and `product-research` from
   `halloffamer11/skills-personal`. Existing `PERSONAL_SKILLS` overrides keep their combined selection. An empty list skips its Pack.
+  New installations skip the personal Pack. To opt in on one machine, add
+  `PERSONAL_PACK_SKILLS = google-access` to the ignored `local.mk`, or use
+  `PERSONAL_PACK_SKILLS = $(PERSONAL_PACK_NAMES)` for all personal procedures.
   Humanizer comes from `blader/humanizer`.
 - `make -C ~/dotfiles mattpocock-skills` refreshes just the engineering and
   productivity skills from `mattpocock/skills`, including `wait-what`.
@@ -146,7 +149,13 @@ install and which T3 Antigravity provider instance IDs to use. The default ID
 is `antigravity`. The answers live in the Machine's chezmoi config.
 Use `chezmoi init --prompt` to choose again. To take part of a Pack, set
 `core = ["toolsmith", "council"]` under `[data.skillSelection]` in that config.
-An omitted selection takes every enabled skill declared for the Pack.
+An omitted skill list takes every enabled skill in a selected Pack.
+The initial selection excludes `personal`. Existing saved selections are preserved.
+To install just one personal skill, select that Pack and set
+`personal = ["google-access"]` under `[data.skillSelection]` before applying.
+Leave the Pack unselected on work machines. Changing selection does not remove
+previously installed copies. Global updates can refresh those copies, so review
+the installed skills separately when repurposing a machine.
 
 On an occupied Machine, use `chezmoi init` first. Back up the current global
 skills (contents, link targets and lock file), user MCP entries and replaced
@@ -237,3 +246,21 @@ on other Linux, and `mise up` and `brew upgrade` on macOS.
 upstream, a fixture Pack and Site kit, and stub installers and Harness CLIs.
 It needs Python 3.11+, Git and either chezmoi or mise. The mise fallback
 downloads chezmoi into a temporary home.
+
+## Public checkout review
+
+Use a real directory at `~/public-repos` for public source checkouts.
+The Git hooks installed with the Stow git package cover that directory,
+`~/dotfiles` and their linked worktrees. Keep the helper at
+`~/dotfiles/scripts/public_review.py`. Python 3 and Gitleaks are required.
+A repository that replaces the global hooks path needs its own integration.
+
+Review the staged diff before committing. The hooks check added text for
+home paths, private hosts and some common personal email and number formats.
+They also check outgoing commits, including intermediate changes and commit
+messages, before Git LFS runs. Gitleaks checks credentials at both steps.
+For extra literal matches put one value per line in the machine-local file
+`~/.config/git/public-deny`. Keep that file outside version control.
+Investigate a block locally and remove private information from every
+affected commit before publishing. Review binary files and public-facing
+content separately. Local hooks cannot enforce uploads from other clients.
