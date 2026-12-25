@@ -10,6 +10,11 @@ skills = { facebook-marketplace = true, google-access = true, product-research =
 repo = "blader/humanizer"
 skills = { humanizer = true }
 
+# A pointer: it reads the instructions from the installed hunk, so both have the same version.
+[packs.hunk]
+repo = "modem-dev/hunk"
+skills = { hunk-review = true }
+
 # The public engineering and productivity skills in the upstream plugin.
 [packs.mattpocock]
 repo = "mattpocock/skills"
