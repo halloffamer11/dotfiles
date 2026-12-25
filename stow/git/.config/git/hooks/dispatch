@@ -21,7 +21,8 @@ case "$hook" in
       "$home"/public-repos/*|"$home"/dotfiles/.git) public=yes ;;
     esac
     if [ "$public" = yes ]; then
-      guard="$HOME/dotfiles/scripts/public_review.py"
+      guard="$(dirname "$0")/public_review.py"  # chezmoi puts it here; Stow has it in the checkout
+      [ -f "$guard" ] || guard="$HOME/dotfiles/scripts/public_review.py"
       if [ "$hook" = pre-push ]; then
         input=$(cat) || exit 1
         printf '%s' "$input" | python3 -I -B "$guard" "$hook" "$@" || exit 1

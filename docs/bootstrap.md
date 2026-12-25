@@ -271,9 +271,9 @@ downloads chezmoi into a temporary home.
 ## Public checkout review
 
 Use a real directory at `~/public-repos` for public source checkouts.
-The Git hooks installed with the Stow git package cover that directory,
-`~/dotfiles` and their linked worktrees. Keep the helper at
-`~/dotfiles/scripts/public_review.py`. Python 3 and Gitleaks are required.
+The global Git hooks cover that directory, `~/dotfiles` and their linked worktrees.
+Their helper is `public_review.py`: chezmoi puts it beside the hooks, and with Stow
+it stays at `~/dotfiles/scripts/`. Python 3 and Gitleaks are required.
 A repository that replaces the global hooks path needs its own integration.
 
 Review the staged diff before committing. The hooks check added text for

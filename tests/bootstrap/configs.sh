@@ -72,5 +72,14 @@ check "the chezmoi-managed file stays a real file with its content" \
   test ! -L "$h/.claude/CLAUDE.md" -a "$(cat "$h/.claude/CLAUDE.md")" = belt
 rm -rf "$h" "$stub"
 
+# Where chezmoi owns the Layers, Stow keeps only the packages that chezmoi does not deploy on that Platform.
+h=$(fresh_home); stub=$(fresh_home)
+printf '#!/bin/sh\n[ "$1" = execute-template ] && echo true\n' > "$stub/chezmoi"; chmod +x "$stub/chezmoi"
+owned() { PATH="$stub:$PATH" make -s -C "$REPO" configs-plan PROFILE=$1 HOME="$h" CONFIG_PACKAGES='borders ghostty git zsh' 2>&1 | sed -n 's/^skip: the packages that chezmoi owns: *//p'; }
+check "macos: chezmoi owns the shell, Git, Ghostty and borders" [ "$(owned macos)" = "borders ghostty git zsh" ]
+check "omarchy: an explicit zsh and borders stay with Stow" [ "$(owned omarchy)" = "ghostty git" ]
+check "linux: an explicit zsh, borders and Ghostty stay with Stow" [ "$(owned linux)" = "git" ]
+rm -rf "$h" "$stub"
+
 check "PROFILE outside the three is refused" sh -c '! make -s -C "$1" configs-plan PROFILE=windows HOME=/nonexistent >/dev/null 2>&1' _ "$REPO"
 finish

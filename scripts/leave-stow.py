@@ -28,6 +28,7 @@ MEMORY = ".config/chezmoi/chezmoistate.boltdb"  # what chezmoi wrote before
 # also written its own data there since. A copy is saved for you.
 OTHERS = [".claude.json", ".codex/config.toml", ".gemini/config/mcp_config.json", ".agents/.skill-lock.json",
           ".agents/skills", ".claude/skills", ".codex/skills", ".gemini/config/skills"]
+ENTRY = (".zshrc", ".zprofile", ".gitconfig")  # a new terminal and every Git command read these
 # mise installs the tools during the first apply; its shims must be found right after. A conflict
 # in the linked ~/.gitconfig stops every Git command, so ours do not read it.
 ENV = {**os.environ, "PATH": f"{HOME}/.local/share/mise/shims:{os.environ['PATH']}",
@@ -140,6 +141,11 @@ def survey():
     folders = chezmoi("managed", "--include=dirs").splitlines()
     files = [p for p in chezmoi("managed", "--exclude=dirs,scripts").splitlines() if p not in folders]
     stop_if_blocked(files, folders)
+    held = [p for p in ENTRY if p not in files and (HOME / p).is_symlink() and stow_checkout(HOME / p)]
+    if held:
+        sys.exit("\n".join(["Stop: these are links into the old checkout, and the Site kit's ignore file keeps them so:",
+                            *(f"  ~/{p}" for p in held),
+                            "Take them out of ignore for the move. You can put them back after it. Nothing changed."]))
     status = {line[3:] for line in chezmoi("status", "--exclude=scripts").splitlines() if line[1:2] in ("M", "D")}
     links = [p for p in files if (HOME / p).is_symlink()]
     checkouts = sorted({str(c) for c in (stow_checkout(HOME / p) for p in links) if c})
@@ -179,11 +185,18 @@ def apply(facts):
         print("These links still use the old checkout. Keep it, or replace a link with a copy of its file:",
               *(f"  {p}" for p in left), sep="\n")
     after = {**os.environ, "PATH": ENV["PATH"]}
+    checks = [["git", "config", "--list"],
+              *(["zsh", "-n", str(HOME / p)] for p in (*ENTRY[:2], ".zshrc.local") if (HOME / p).exists() and shutil.which("zsh"))]
+    broken = [(c, r.stderr.strip()) for c in checks for r in [subprocess.run(
+        c, cwd=str(HOME), env=after, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)] if r.returncode]
+    if broken:
+        sys.exit("\n".join(["leave-stow: the files are in place, but these do not work. Keep this terminal open. Correct them, or go back.",
+                            *(f"  {' '.join(c)}: {error}" for c, error in broken)]))
     who = [subprocess.run(["git", "config", "--get", key], cwd=str(HOME), env=after, stdout=subprocess.PIPE,
                           universal_newlines=True).stdout.strip() for key in ("user.name", "user.email")]
     print(f"Your Git name and email are now: {who[0]} <{who[1]}>" if all(who) else
           "Git has no name and email now. Set them: git config --global user.name NAME; git config --global user.email EMAIL")
-    print("Done. Open a new terminal, then run: fleet-check --site")
+    print("Done. Keep this terminal open. Open a new one and run: fleet-check --site")
 
 
 def undo(folder):

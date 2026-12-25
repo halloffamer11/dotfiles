@@ -92,7 +92,9 @@ BELT_OWNS_RULES = command -v chezmoi >/dev/null 2>&1 && \
 # files and the skills to fleet-sync, and Stow keeps only the packages that chezmoi does not have.
 BELT_LAYERS := $(shell command -v chezmoi >/dev/null 2>&1 && HOME="$(HOME)" chezmoi execute-template '{{ get . "allLayers" | default false }}' 2>/dev/null)
 ifeq ($(BELT_LAYERS),true)
-STOW_PACKAGES = $(filter-out borders claude ghostty git nvim starship yazi zsh,$(CONFIG_PACKAGES))
+# The same choice as home/.chezmoiignore.
+BELT_PACKAGES := claude git nvim starship yazi $(if $(filter macos omarchy,$(PROFILE)),ghostty) $(if $(filter macos,$(PROFILE)),borders zsh)
+STOW_PACKAGES = $(filter-out $(BELT_PACKAGES),$(CONFIG_PACKAGES))
 else
 STOW_PACKAGES = $(CONFIG_PACKAGES)
 endif
@@ -190,10 +192,12 @@ skills:
 	@for t in $(HOME)/.claude/skills $(HOME)/.agents/skills $(HOME)/.claude/agents; do for l in $$t $$t/*; do \
 		if [ -L "$$l" ] && [ ! -e "$$l" ]; then case "$$(readlink "$$l")" in */dotfiles/agents|*/dotfiles/agents/*) rm "$$l" && echo "removed stale link $$l";; esac; fi; \
 	done; done
+ifneq ($(BELT_LAYERS),true)
 	@# hunk-review ships inside Homebrew's hunk; without both, it is skipped and the rest goes on.
 	@hunk="$$(command -v brew >/dev/null 2>&1 && brew --prefix hunk 2>/dev/null)/libexec/skills/hunk-review"; \
 	if [ -d "$$hunk" ]; then mkdir -p $(HOME)/.claude/skills && ln -sfn "$$hunk" $(HOME)/.claude/skills/hunk-review && echo "linked hunk-review"; \
 	else echo "notice: Homebrew's hunk is not installed, so the optional hunk-review skill is skipped"; fi
+endif
 
 .PHONY: mattpocock-skills
 mattpocock-skills:

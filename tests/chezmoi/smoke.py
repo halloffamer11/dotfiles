@@ -67,7 +67,7 @@ def smoke(temp):
     source = home / ".local/share/chezmoi"
     site = home / ".config/fleet/site"
     (home / ".local/share/omarchy").mkdir(parents=True)
-    for rel in (".chezmoiroot", "home", "references", "stow"):
+    for rel in (".chezmoiroot", "home", "references", "scripts", "stow"):
         src, dest = REPO / rel, upstream / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.is_dir():

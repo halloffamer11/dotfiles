@@ -2,7 +2,8 @@
 
 An old Stow checkout with local edits, an upstream change on the same lines, the move with
 leave-stow.py, then two updates. Once for each old version and for each habit: `dots`, or
-`git pull` and `make apply`. Installers and Harness CLIs are stubs.
+`git pull` and `make apply`. "direct" moves without one more old update, as the guide says.
+Installers and Harness CLIs are stubs.
 """
 import json
 import os
@@ -35,11 +36,15 @@ class Laptop(Machine):
         self.old = self.home / "dotfiles"
         for name in ("npx", "brew"):
             stub = self.bins / name
-            stub.write_text("#!/bin/sh\n" + ("echo /nonexistent" if name == "brew" else f"echo \"$*\" >> '{temp}/npx.log'") + "\n")
+            stub.write_text("#!/bin/sh\n" + (f"echo '{temp}/hunk'" if name == "brew" else f"echo \"$*\" >> '{temp}/npx.log'") + "\n")
             stub.chmod(0o755)
         for name in ("stow", "make"):
             (self.bins / name).symlink_to(shutil.which(name))
-        self.env.update(LOCAL_MK="local.mk", BOOTSTRAP_TEST="1")
+        self.write(temp / "hunk/libexec/skills/hunk-review/SKILL.md", "Homebrew's\n")
+        scanner = self.bins / "scanner"
+        scanner.write_text("#!/bin/sh\nexit 0\n")
+        scanner.chmod(0o755)
+        self.env.update(LOCAL_MK="local.mk", BOOTSTRAP_TEST="1", GITLEAKS=str(scanner), GIT_LFS="no-lfs")
 
     def release(self):
         """Upstream publishes this working tree."""
@@ -62,9 +67,11 @@ class Laptop(Machine):
 
     def update(self):
         """The owner's habit. After the move both must be safe, and `dots` must work."""
-        if self.habit == "dots":
+        if self.habit != "make apply":
             return self.shell("dots")
-        return self.shell("git -C ~/dotfiles pull; make -C ~/dotfiles apply")
+        pull, text = self.shell("git -C ~/dotfiles pull")
+        code, more = self.shell("make -C ~/dotfiles apply")
+        return pull or code, f"pull={pull} apply={code}\n{text}{more}"
 
 
 def edit(path, old, new):
@@ -107,8 +114,12 @@ def story(m, log, old):
 
     # Upstream publishes the new version. The owner updates once more in the old way: a conflict is possible.
     m.release()
-    code, text = m.update()
-    log.append("last old update " + ("conflicts" if "CONFLICT" in text or "onflict" in text else f"exit {code}"))
+    if m.habit != "direct":
+        code, text = m.update()
+        # This is the friction. Git can also exit 0 and leave the conflict in the live files.
+        left = [n for n in ("stow/zsh/.zshrc", "stow/git/.gitconfig", "references/CLAUDE.md") if "<<<<<<<" in (m.old / n).read_text()]
+        assert left, f"no conflict (exit {code})\n{text[-1500:]}"
+        log.append(f"the old update leaves {len(left)} conflicts")
     edits = {n: (m.old / n).read_text() for n in ("stow/zsh/.zshrc", "stow/git/.gitconfig", "references/CLAUDE.md")}
 
     # The guide, in order.
@@ -121,9 +132,20 @@ def story(m, log, old):
 
     plan = move()
     has(plan, "stow/zsh/.zshrc", "stow/git/.gitconfig", "references/CLAUDE.md", "local.mk", "Nothing changed")
+    m.write(m.site / "ignore", ".gitconfig\n")
+    has(move(code=1), "Stop:", "~/.gitconfig", "Nothing changed")
+    (m.site / "ignore").unlink()
     m.write(m.site / "rules.md", "Site rule.\n")
     m.write(m.site / "shell.sh", "alias lg='lazygit --site'\n")
     m.write(m.home / ".gitconfig.local", "[user]\n\tname = Me\n\temail = me@site.invalid\n[http]\n\tproxy = http://proxy.invalid:1\n")
+    if m.habit == "direct":
+        config = (m.home / ".gitconfig.local").read_text()
+        m.write(m.home / ".gitconfig.local", "<<<<<<< conflict\n")
+        text = move("--apply", code=1)
+        has(text, "git config --list", "Keep this terminal open")
+        assert "Done." not in text
+        move("--undo", Path(next(line for line in text.splitlines() if line.startswith("Saved the present")).split(" in ")[1]))
+        m.write(m.home / ".gitconfig.local", config)
     done = move("--apply")
     has(done, "Your Git name and email are now: Me <me@site.invalid>")
     saved = Path(next(line for line in done.splitlines() if line.startswith("Saved the present")).split(" in ")[1])
@@ -134,7 +156,8 @@ def story(m, log, old):
 
     def works(extra=""):
         code, text = m.shell('alias lg; print -r -- "local=$LOCAL installer=$INSTALLER up=$UP"; alias dots; whence -w y')
-        has(text, "lg='lazygit --site'", f"local=1 {extra}", "dots='fleet-sync", "y: function")
+        has(text, "lg='lazygit --site'", "dots='fleet-sync", "y: function")
+        assert f"local=1 {extra}" in text.splitlines(), f"expected {extra!r}:\n{text}"
         assert m.run("git", "config", "user.email").strip() == "me@site.invalid"
         assert m.run("git", "config", "http.proxy").strip() == "http://proxy.invalid:1"
         assert m.read(".claude/CLAUDE.md").endswith("Site rule.\n")
@@ -142,6 +165,13 @@ def story(m, log, old):
         assert not (m.home / ".zshrc").is_symlink() and not (m.home / ".gitconfig").is_symlink()
 
     works("installer= up=")
+    public = m.home / "public-repos/sample"
+    m.run("git", "init", "-q", public)
+    for line, code in (("safe", 0), ("name@" + "gmail.com", 1)):  # the hook's helper came with the hook
+        m.write(public / "file", line + "\n")
+        m.run("git", "add", "file", cwd=public)
+        text = m.run("git", "commit", "-qm", "Test", cwd=public, code=code)
+        assert not code or "Public review blocked" in text, text
     has(m.check("--site"), "Problems\n  none")
     npx = m.home.parent / "npx.log"
     calls = npx.read_text() if npx.exists() else ""
@@ -159,11 +189,11 @@ def story(m, log, old):
         edit(m.upstream / "stow/git/.gitconfig", "[rerere]", f"[alias]\n\tup{number} = log\n[rerere]")
         m.commit(m.upstream)
         code, text = m.update()
-        if m.habit != "dots":
+        if m.habit == "make apply":
             # `make apply` in the old checkout must break nothing, and must say what to use.
-            assert "Update them with: fleet-sync" in text and code == 0, f"make apply returned {code}:\n{text[-1500:]}"
+            assert "Update them with: fleet-sync" in text and " apply=0\n" in text, text[-1500:]
             assert "conflicts:" not in text and (npx.read_text() if npx.exists() else "") == calls, text[-1500:]
-            works(f"installer={number} up=")
+            works(f"installer={number} up={number - 1 or ''}")
             code, text = m.shell("dots")
         assert code == 0, f"dots returned {code}\n{text[-1500:]}"
         assert m.read(".local/state/fleet/last-sync").endswith(" ok\n")
@@ -174,7 +204,14 @@ def story(m, log, old):
         assert m.run("git", "status", "--porcelain", cwd=m.source) == ""
         log.append(f"update {number}")
 
-    # An old checkout that never got the new Makefile: `make apply` there may fail, but changes nothing.
+    # The new Makefile, for the packages that stay with Stow. Homebrew's hunk does not replace the Pack's skill.
+    m.write(m.home / ".claude/skills/hunk-review/SKILL.md", "The Pack's\n")
+    code, text = m.shell("make -C ~/.local/share/chezmoi apply CONFIG_PACKAGES='bash zsh'")
+    assert code == 0 and (m.home / ".bashrc").is_symlink(), text[-1500:]
+    assert m.read(".claude/skills/hunk-review/SKILL.md") == "The Pack's\n"
+    works("installer=2 up=2")
+
+    # An old Makefile with the packages of this checkout stops, and the moved files stay.
     calls = npx.read_text() if npx.exists() else ""
     makefile = m.old / "Makefile"
     present = makefile.read_text()
@@ -184,7 +221,7 @@ def story(m, log, old):
     assert code and "conflicts" in text, f"exit {code}\n{text[-1500:]}"
     assert (npx.read_text() if npx.exists() else "") == calls
     works("installer=2 up=2")
-    log.append("old make apply is harmless")
+    log.append("make in the old checkout")
 
     # The way back for one file: chezmoi leaves an ignored file alone, and takes it again later.
     zshrc, ignore = m.home / ".zshrc", m.site / "ignore"
@@ -218,7 +255,8 @@ if __name__ == "__main__":
         print("skipped: the laptop test needs macOS and GNU Stow")
         sys.exit()
     cases = [(old, habit) for old in OLD for habit in ("dots", "make apply")]
-    with ThreadPoolExecutor(4) as pool:
+    cases += [(OLD[0], "direct"), (OLD[-1], "direct")]
+    with ThreadPoolExecutor(6) as pool:
         results = list(pool.map(lambda case: life(*case), cases))
     print("\n".join(results))
     sys.exit(any(r.startswith("FAIL") for r in results))
