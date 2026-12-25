@@ -13,6 +13,23 @@ import tomllib
 REPO = Path(__file__).resolve().parents[2]
 
 
+def chezmoi_binary(temp):
+    binary = shutil.which("chezmoi")
+    if binary and subprocess.run([binary, "--version"], capture_output=True).returncode != 0:
+        binary = None  # for example a stale mise shim for a tool that no config declares
+    if not binary:
+        mise = shutil.which("mise")
+        if not mise:
+            raise SystemExit("test-chezmoi requires chezmoi or mise")
+        # Install the test runner in its own HOME. Expose no caller XDG or Harness state.
+        tool_home = temp / "tool-home"
+        tool_home.mkdir()
+        binary = subprocess.check_output([mise, "exec", "chezmoi@latest", "--", "which", "chezmoi"],
+                                         cwd=tool_home, env={"HOME": str(tool_home), "PATH": os.defpath},
+                                         text=True).strip()
+    return binary
+
+
 def smoke(temp):
     home, upstream, pack, bins = [temp / n for n in ("home", "upstream", "pack", "bin")]
     home.mkdir()
@@ -27,20 +44,7 @@ def smoke(temp):
            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0",
            "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
-    binary = shutil.which("chezmoi")
-    if binary and subprocess.run([binary, "--version"], capture_output=True).returncode != 0:
-        binary = None  # for example a stale mise shim for a tool that no config declares
-    if not binary:
-        mise = shutil.which("mise")
-        if not mise:
-            raise SystemExit("test-chezmoi requires chezmoi or mise")
-        # Install the test runner in its own HOME. Expose no caller XDG or Harness state.
-        tool_home = temp / "tool-home"
-        tool_home.mkdir()
-        binary = subprocess.check_output([mise, "exec", "chezmoi@latest", "--", "which", "chezmoi"],
-                                         cwd=tool_home, env={"HOME": str(tool_home), "PATH": os.defpath},
-                                         text=True).strip()
-    (bins / "chezmoi").symlink_to(binary)
+    (bins / "chezmoi").symlink_to(chezmoi_binary(temp))
 
     def run(*args, cwd=home, stdin="", success=True):
         proc = subprocess.run(args, cwd=cwd, env=env, input=stdin, text=True, capture_output=True,
@@ -63,11 +67,11 @@ def smoke(temp):
     source = home / ".local/share/chezmoi"
     site = home / ".config/fleet/site"
     (home / ".local/share/omarchy").mkdir(parents=True)
-    for rel in (".chezmoiroot", "home", "references"):
+    for rel in (".chezmoiroot", "home", "references", "stow"):
         src, dest = REPO / rel, upstream / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.is_dir():
-            shutil.copytree(src, dest)
+            shutil.copytree(src, dest, symlinks=True)
         else:
             shutil.copyfile(src, dest)
     for skill in ("sample", "site", "site-edit", "optional"):
@@ -101,7 +105,8 @@ def smoke(temp):
         "T3 Antigravity instance IDs (space-separated)=antigravity secondary")
     run("chezmoi", "apply", "--no-tty")
     assert not (home / ".agents/skills/optional").exists()
-    assert set(json.loads(run("chezmoi", "execute-template", "{{ .selectedPacks | toJson }}"))) == {"core", "extra"}
+    assert set(json.loads(run("chezmoi", "execute-template", '{{ includeTemplate "selected-packs" . }}'))) == {"core", "extra"}
+    assert "extra" not in run("chezmoi", "execute-template", "{{ .selectedPacks }}")  # not a question
     assert managed_skill.read_text() == (pack / "skills/sample/SKILL.md").read_text()
     saved = managed_skill.read_bytes()
     shutil.copy2(backup, managed_skill)
@@ -141,6 +146,11 @@ def smoke(temp):
     assert plistlib.loads(plist.encode())["StartInterval"] == 14400
 
     check, sync = (home / ".local/bin" / name for name in ("fleet-check", "fleet-sync"))
+    # The hand edit from before the first apply was replaced, so a copy waits for a person.
+    replaced = home / ".local/state/fleet/replaced"
+    assert [p.read_text() for p in replaced.rglob("SKILL.md")] == ["hand-edited skill\n"]
+    assert "replaced a version that the Belt did not install" in run(check, "--brief")
+    shutil.rmtree(replaced)
     assert run(check, "--brief") == ""
     assert json.loads(run(check, "--brief", "--format", "agy", stdin='{"workspacePaths":[],"cwd":"/"}')) == {}
     before = (home / "calls").read_bytes()
@@ -234,7 +244,7 @@ def smoke(temp):
     commit(upstream)
     write(source / "local-commit", "ahead\n")
     commit(source)
-    stopped("git pull --ff-only")
+    stopped("1 local commit(s) in the upstream checkout block 1 from upstream: local-commit")
     assert not (home / ".upstream-fixture").exists()
     report = run(check, "--brief")
     assert "1 unpushed" in report and "1 upstream" in report and "last fleet-sync" in report

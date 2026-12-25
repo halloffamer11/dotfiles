@@ -10,10 +10,15 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path.home() / ".local/lib/fleet"))
 from declarations import selections
+from kept import skills_guard
 
 {{- $packs := includeTemplate "site-table" (dict "home" .chezmoi.homeDir "file" "skills.toml" "key" "packs" "base" .packs) | fromJson }}
-data = json.loads(base64.b64decode("{{ dict "platform" .platform "packs" $packs.entries "selectedPacks" .selectedPacks "skillSelection" (get . "skillSelection" | default dict) | toJson | b64enc }}"))
+data = json.loads(base64.b64decode("{{ dict "platform" .platform "packs" $packs.entries "selectedPacks" (includeTemplate "selected-packs" . | fromJson) "skillSelection" (get . "skillSelection" | default dict) | toJson | b64enc }}"))
 for repo, skills in selections(data):
-    subprocess.run(["skills", "add", repo, "-g", "-y", "-s", *skills, "-a",
-                    "claude-code", "codex", "antigravity-cli"],
-                   stdin=subprocess.DEVNULL, timeout=300, check=True)
+    with skills_guard(skills):
+        try:
+            subprocess.run(["skills", "add", repo, "-g", "-y", "-s", *skills, "-a",
+                            "claude-code", "codex", "antigravity-cli"],
+                           stdin=subprocess.DEVNULL, timeout=300, check=True)
+        except (OSError, subprocess.SubprocessError):
+            raise SystemExit("skills add failed for: " + ", ".join(skills)) from None

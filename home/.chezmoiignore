@@ -6,5 +6,26 @@ Library
 {{ if not (stat (joinPath .chezmoi.homeDir ".config/fleet/site/mise.toml")) -}}
 .config/mise/conf.d/90-site.toml
 {{ end -}}
+{{- /* The Machine answered whether chezmoi or Stow owns these. One owner for each path. */ -}}
+{{ $layers := get . "allLayers" | default false -}}
+{{ if not $layers -}}
+.claude/statusline.sh
+.config/git
+.config/nvim
+.config/starship.toml
+.config/yazi
+.gitconfig
+{{ end -}}
+{{ if not (and $layers (eq .platform "macos")) -}}
+.config/borders
+.config/shell
+.zprofile
+.zshrc
+{{ end -}}
+{{ if or (not $layers) (eq .platform "linux") -}}
+.config/ghostty
+{{ end -}}
 {{ $ignore := joinPath .chezmoi.homeDir ".config/fleet/site/ignore" -}}
-{{ if stat $ignore }}{{ include $ignore }}{{ end }}
+{{ if stat $ignore -}}
+{{ if regexMatch "(?m)^\\s*!" (include $ignore) }}{{ fail "The Site kit's ignore file cannot have a pattern with !" }}{{ end -}}
+{{ include $ignore }}{{ end }}

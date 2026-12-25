@@ -1,0 +1,1 @@
+../../../../../stow/yazi/.config/yazi/flavors/tokyo-night.yazi/README.md

@@ -16,8 +16,8 @@ Each machine that runs this repo is a machine deployment; a group of machines th
 share settings is a site deployment. The repo holds only the generic layer: profiles
 and packages. Anything specific to one site or one machine (identity, hosts, paths,
 package choices, credentials) goes in machine-local files that git ignores or that
-live outside the repo: `local.mk`, `~/.gitconfig.local` and `~/.zshrc.local`. Never
-commit them, and never name the site or machine in a commit, ticket or doc.
+live outside the repo: the Site kit ([site-kit.md](site-kit.md) says what goes where),
+`local.mk`, `~/.gitconfig.local` and `~/.zshrc.local`. Never commit them, and never name the site or machine in a commit, ticket or doc.
 
 `~/.gitconfig.local` is read last, so what it sets (the machine's git identity first)
 wins over the repo's defaults. `~/.zshrc.local` is sourced at the end of `.zshrc`, and
@@ -67,7 +67,7 @@ Secret scanning).
 2. `make -C ~/dotfiles bootstrap`
 
 This links the common configuration plus Bash, Ghostty, Hyprland and Voxtype,
-installs the declared skills and the Claude agents. The by-hand
+and installs the declared skills. The by-hand
 list is the macOS one, minus Homebrew, Hammerspoon and the recording grants.
 
 ## Generic Linux
@@ -99,6 +99,9 @@ configuration and refreshes the declared skills.
 
 1. `dots`
 2. `make -C ~/dotfiles doctor`, and fix each `ACTION` line it prints.
+
+If this machine changes the linked files (your lines, or an installer's), `dots` can stop at a
+conflict. It also replaces a hand-edited skill, without a copy. [Move it to chezmoi](site-kit.md#move-a-mac-from-the-stow-links): the changes then have their own place.
 
 ## Maintenance
 
@@ -135,10 +138,20 @@ Run these from any directory, the same on every profile:
 
 ## Agentic Layer with chezmoi
 
-The first chezmoi scope deploys the Belt on three Platforms, detected like the
+chezmoi deploys the Belt on three Platforms, detected like the
 Make profiles: `macos`, `omarchy` and `linux` (any other Linux). Its source is
 `home/`. The Make targets above remain the Stow fallback. Give each deployed
-path one owner. Use the conversion runbook before switching an occupied Machine.
+path one owner. [site-kit.md](site-kit.md#move-a-mac-from-the-stow-links) moves an occupied Mac.
+
+Init asks who owns the shell, Git, Neovim, Starship, Yazi, Ghostty, borders and
+statusline files: chezmoi or Stow. The default is Stow where Stow's links exist, so a
+Machine changes only when you answer yes. The files are in `stow/`, and `home/` holds
+relative links to them. Edit them in `stow/`. Bash, Hyprland, Voxtype, WezTerm,
+Hammerspoon and the Herdr app are on Stow only.
+
+With yes on macOS, `~/.zshrc`, `~/.zprofile` and `~/.gitconfig` belong to the Machine.
+chezmoi only makes sure that `~/.zshrc` loads `~/.config/shell/zshrc` and that
+`~/.zprofile` puts mise's shims on PATH.
 
 On a new Machine, install Git and mise, make Python 3 available for the initial
 hook edits, and put mise's shims on PATH in the login shell. With chezmoi
@@ -166,7 +179,9 @@ Review and trust the Codex session hook in `/hooks`, including after it changes.
 
 ### Site kit
 
-Place these optional files under `~/.config/fleet/site/`. Templates use this
+[site-kit.md](site-kit.md) is the guide: what goes where, a complete example, and
+`fleet-check --site`. This section is the reference. Place these optional files under
+`~/.config/fleet/site/`. Templates use this
 absolute location. A site-owned checkout should have read-only upstream access.
 
 | File | Contents |
@@ -175,6 +190,7 @@ absolute location. A site-owned checkout should have read-only upstream access.
 | `mcp.toml` | Named MCP declarations, merged over `home/.chezmoidata/mcp.toml`. |
 | `skills.toml` | Named Pack declarations, merged over `home/.chezmoidata/packs.toml`. |
 | `mise.toml` | A mise config linked as `~/.config/mise/conf.d/90-site.toml` while present. Remove the old link manually if you retire this file. |
+| `shell.sh` | Shell lines for zsh, read after upstream's shell setup and before `~/.zshrc.local`. |
 | `ignore` | Target paths or patterns in chezmoiignore syntax, one per line. Own ignored targets locally. |
 | `external.toml` | `mcp = [...]` and `skills = [...]`: names that another tool owns on this Machine. `fleet-check` does not report them as undeclared, and reports a listed name that the Belt also declares. |
 
@@ -186,8 +202,11 @@ repo = "https://example.invalid/skills.git"
 skills = { example = true }
 ```
 
+A Pack that only the Site kit declares is always selected. To leave it out on one
+Machine, set `extra = []` under `[data.skillSelection]` in that Machine's chezmoi config.
+
 Select the personal Pack for `facebook-marketplace`, `google-access` (read-only Google through `gog`; set the account aliases on each Machine with `gog auth alias set <alias> <email>`) and `product-research` (write the path of the record home on each Machine in `~/.config/product-research/home`). Re-run
-`chezmoi init --prompt` to select a newly declared Pack. An overlapping entry
+`chezmoi init --prompt` to select one of upstream's Packs. An overlapping entry
 inherits upstream fields and the site value wins for each field it supplies.
 Use `false` to disable an inherited skill. Platform-owned and Harness-owned
 skill names stay reserved.
@@ -209,7 +228,8 @@ secrets = ["EXAMPLE_TOKEN"]
 Keep credentials out of URLs, commands, arguments and TOML. The `secrets` array
 contains environment variable names only. A single name on HTTP maps to Codex's
 bearer-token option. Other secret-bearing combinations are skipped and reported.
-A Platform mismatch or absent prerequisite keeps an entry from installing.
+A Platform mismatch or absent program keeps an entry from installing. The other entries
+install, `fleet-check` reports the skipped one, and the next apply after you install its program adds it.
 Remove retired entries manually with their Harness CLI. Use `-s user` for Claude.
 Site additions can extend these paths and keys. A replacement keeps the previous
 interface working with a `fleet-check` deprecation notice for at least 30 days.
@@ -218,7 +238,8 @@ interface working with a `fleet-check` deprecation notice for at least 30 days.
 
 Run `fleet-check` to see the Git state of the source and current repo, the last
 sync, local edits, missing and ad-hoc entries, overlapping declarations,
-duplicate commands and T3 links. `--brief` prints only findings.
+duplicate commands and T3 links. `--brief` prints only findings. `--site` shows
+what the Site kit adds and overrides, and its problems.
 It fetches remote-tracking refs with a short timeout. Antigravity's hook reads
 `workspacePaths` from stdin and requests `--format agy`. T3 Antigravity keeps
 its own hooks. A small archive in `references/t3-mcp-link.tar.gz` holds one
@@ -227,11 +248,11 @@ path and detect a replaced link in its normal status output. Verify rules, one s
 and T3 session for each Harness after cutover.
 
 Use `chezmoi apply` to try uncommitted source edits on the current branch.
-`fleet-sync` checks the checkout and deployed edits, pulls with `--ff-only`,
+`fleet-sync` checks the checkout, the Site kit and deployed edits, moves to upstream without a merge,
 applies with `--no-tty --error-on-conflict`, then runs `skills update -g -y`,
 including ad-hoc global skills. A stopped sync sends a desktop notification.
 See `~/.local/state/fleet/last-sync` (or the corresponding XDG state directory),
-resolve the reported condition, then run `fleet-sync` again.
+resolve the reported condition ([what each message means](site-kit.md#update)), then run `fleet-sync` again.
 
 After rehearsal and cutover, enable the four-hour timer on Linux (any host with
 systemd user units) with

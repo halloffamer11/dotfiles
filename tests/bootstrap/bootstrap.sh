@@ -92,8 +92,8 @@ for profile in omarchy linux; do
 
   h=$(fresh_home)
   out=$(boot "$h" $profile "$stubs:$bin") || bad "$profile: bootstrap succeeds" "$out"
-  check "$profile: skills and agents reconciled" \
-    sh -c 'grep -q "npx" "$1/calls.log" && [ -n "$(ls "$1/.claude/agents")" ]' _ "$h"
+  check "$profile: skills reconciled" \
+    grep -q "npx" "$h/calls.log"
   check "$profile: the result says system packages stay the distribution's" has "$out" "bootstrap installs none"
   before=$(find "$h" -type l | sort)
   boot "$h" $profile "$stubs:$bin" >/dev/null 2>&1 || bad "$profile: rerun succeeds"

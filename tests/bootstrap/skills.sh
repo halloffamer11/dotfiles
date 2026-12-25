@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ticket 01: one operation (`make skills externals`) reconciles Claude agents and
+# Ticket 01: one operation (`make skills externals`) reconciles
 # the declared skills on macOS and Linux. npx and brew are stubs here, so the
 # check needs no network and proves what would be asked of the skills CLI.
 . "$(dirname "$0")/lib.sh"
@@ -21,9 +21,6 @@ run() {  # run HOME PATH: make skills externals, output on stdout
 # No Homebrew at all: Linux, or a Mac before brew.
 h=$(fresh_home)
 out=$(run "$h" "$stubs:$BASE_PATH") || bad "without brew: skills and externals succeed" "$out"
-agents=$(ls "$REPO/agents/agents" | wc -l)
-linked=$(find "$h/.claude/agents" -type l | wc -l)
-check "without brew: every Claude agent is linked, per file" [ "$agents" -eq "$linked" ]
 check "without brew: hunk-review is skipped with a notice" has "$out" "notice: .*hunk-review skill is skipped"
 check "without brew: no hunk-review link" test ! -e "$h/.claude/skills/hunk-review"
 log=$(cat "$h/npx.log")
@@ -67,6 +64,8 @@ check "a mixed override splits by Pack" sh -c 'printf "%s\n" "$1" | grep -q "add
   printf "%s\n" "$1" | grep -q "add halloffamer11/skills-personal --skill facebook-marketplace --agent"' _ "$both"
 
 # Idempotent: a second run leaves the same links.
+mkdir -p "$h/.claude/skills"
+ln -s "$REPO" "$h/.claude/skills/own"
 before=$(find "$h/.claude" -type l | sort)
 run "$h" "$stubs:$BASE_PATH" >/dev/null || bad "without brew: rerun"
 check "a rerun leaves the same links" [ "$before" = "$(find "$h/.claude" -type l | sort)" ]
@@ -75,9 +74,15 @@ check "a rerun leaves the same links" [ "$before" = "$(find "$h/.claude" -type l
 mkdir -p "$h/.claude/skills"
 ln -s /nowhere/dotfiles/agents/skills/old "$h/.claude/skills/old"
 ln -s "$REPO" "$h/.claude/skills/keep"
+mkdir -p "$h/.claude/agents"
+ln -s ../../dotfiles/agents/agents/retired.md "$h/.claude/agents/retired.md"
+ln -s /nowhere/else.md "$h/.claude/agents/other.md"
+echo mine > "$h/.claude/agents/mine.md"
 run "$h" "$stubs:$BASE_PATH" >/dev/null
 check "a dangling link into the old dotfiles skills is removed" test ! -L "$h/.claude/skills/old"
 check "a live link is kept" test -L "$h/.claude/skills/keep"
+check "a dangling link to a retired agent is removed" test ! -L "$h/.claude/agents/retired.md"
+check "the machine's own agents are kept" sh -c '[ -f "$1/mine.md" ] && [ -L "$1/other.md" ]' _ "$h/.claude/agents"
 rm -rf "$h"
 
 # Homebrew with hunk: the optional skill is linked.

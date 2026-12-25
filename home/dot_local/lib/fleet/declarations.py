@@ -20,6 +20,10 @@ SKILL_DIRS = {
     "codex": [".agents/skills", ".codex/skills"],
     "agy": [".gemini/config/skills"],
 }
+# The Belt manages the default profile only: the one that the timer, the backups and the checks
+# see. A shell can point a Harness at another profile, and these CLIs would then write there.
+for variable in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+    os.environ.pop(variable, None)
 NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 # Each Platform also answers to the families it belongs to: Omarchy is a Linux.
 PLATFORMS = {"macos": {"macos"}, "linux": {"linux"}, "omarchy": {"omarchy", "linux"}}
@@ -68,6 +72,29 @@ def edited_targets(status, managed):
             if line and line[0] != " " and line[3:] not in partial]
 
 
+def own_files(status, managed, folders, state):
+    """Files that this Machine had before upstream declared the same path.
+
+    chezmoi replaces such a file (or deletes it, for an empty source) without a question, also with --error-on-conflict:
+    it sees a conflict only in a file that it wrote before. `state` is its memory of those.
+    """
+    written = json.loads(state).get("entryState") or {}
+    sources = json.loads(managed or "{}")
+    folders = set(folders.splitlines())
+    found = []
+    for line in status.splitlines():
+        path = line[3:]
+        name = Path(sources.get(path, {}).get("sourceRelative", "")).name
+        if line[:2] not in (" M", " D") or name.startswith(("modify_", "create_")):
+            continue  # these keep what is there
+        here = HOME / path
+        if path in folders and here.is_dir() and not here.is_symlink():
+            continue  # only the mode differs
+        if not {str(here), str(Path.home() / path)} & written.keys():
+            found.append(path)
+    return found
+
+
 def batch_ssh(repo):
     """Make Git's ssh fail instead of prompt, unless the user chose an ssh command.
 
@@ -106,8 +133,11 @@ def selections(data):
         skills = [name for name in skills if name in available]
         for name in skills:
             canonical = re.sub(r"-+", "-", name.lower().strip(".-"))[:255]
-            if not NAME.fullmatch(name) or canonical != name or name in names | reserved_skills(data["platform"]):
-                raise ValueError(f"Reserved, duplicate or invalid skill in Pack {pack}")
+            if not NAME.fullmatch(name) or canonical != name:
+                raise ValueError(f"Invalid skill name in Pack {pack}")
+            if name in names | reserved_skills(data["platform"]):
+                raise ValueError(f"Skill {name} of Pack {pack} is reserved, or another Pack has it. "
+                                 "Set it to false in one of them")
             names.add(name)
         if skills:
             selected.append((repo, skills))
@@ -123,6 +153,8 @@ def mcp_arguments(harness, name, item, platform):
         values = item.get(key, [])
         if not isinstance(values, list) or not all(isinstance(s, str) and "\0" not in s for s in values):
             raise ValueError(f"Invalid {key} for MCP {name}")
+    if any(not isinstance(item.get(key, ""), str) for key in ("command", "url", "requires")):
+        raise ValueError(f"command, url and requires must be text for MCP {name}")
     if not isinstance(item.get("enabled", True), bool):
         raise ValueError(f"Invalid enabled for MCP {name}")
     if item.get("enabled") is False:
@@ -145,8 +177,10 @@ def mcp_arguments(harness, name, item, platform):
         return None, "no verified secret reference for this transport"
     scope = ["-s", "user"] if harness == "claude" else []
     if command:
-        if command.startswith("-") or not shutil.which(command):
-            raise ValueError(f"Missing or invalid command for MCP {name}")
+        if command.startswith("-"):
+            raise ValueError(f"Invalid command for MCP {name}")
+        if not shutil.which(command):
+            return None, f"command {command} is not installed"
         return [*scope, name, "--", command, *item.get("args", [])], None
     if harness == "codex":
         return [name, "--url", url, *(["--bearer-token-env-var", env[0]] if env else [])], None

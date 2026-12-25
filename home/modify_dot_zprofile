@@ -1,0 +1,8 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $own := includeTemplate "machine-file" (dict "home" .chezmoi.homeDir "file" ".zprofile" "stow" "stow/zsh/.zprofile" "stdin" .chezmoi.stdin) -}}
+{{- $own -}}
+{{- if not (regexMatch "(?m)^[^#\\n]*mise[^#\\n]*\\sactivate\\s" $own) -}}
+{{- if and $own (not (hasSuffix "\n" $own)) }}{{ "\n" }}{{ end -}}
+# mise's tools for login shells and the apps they start.
+command -v mise >/dev/null 2>&1 && eval "$(mise activate zsh --shims)"
+{{ end -}}

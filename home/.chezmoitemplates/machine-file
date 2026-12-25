@@ -1,0 +1,14 @@
+{{- /* The present contents of a file that belongs to this Machine. Nothing when it is still
+       the Stow link to .stow in a dotfiles checkout: those lines are upstream's, not the Machine's.
+       A link to any other place keeps its contents. */ -}}
+{{- $path := joinPath .home .file -}}
+{{- $own := .stdin -}}
+{{- with lstat $path }}{{ if eq .type "symlink" -}}
+  {{- $target := output "readlink" $path | trim -}}
+  {{- if not (hasPrefix "/" $target) }}{{ $target = joinPath $.home $target }}{{ end -}}
+  {{- if hasSuffix (print "/" $.stow) $target -}}
+    {{- $root := trimSuffix (print "/" $.stow) $target -}}
+    {{- if and (stat (joinPath $root ".stowrc")) (stat (joinPath $root "references/CLAUDE.md")) }}{{ $own = "" }}{{ end -}}
+  {{- end -}}
+{{- end }}{{ end -}}
+{{- $own -}}

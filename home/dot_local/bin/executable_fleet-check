@@ -9,7 +9,9 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path.home() / ".local/lib/fleet"))
 from declarations import (HOME, MCP_FILES, SKILL_DIRS, batch_ssh, edited_targets, external,
-                          installed_harnesses, mcp_arguments, reserved_skills, selections, table)
+                          installed_harnesses, mcp_arguments, own_files, reserved_skills, selections, table)
+import kept
+import sitekit
 
 
 def output(*args, cwd=None, extra=None):
@@ -141,9 +143,59 @@ def pacman_owns(paths):
         return False
 
 
-def report(current, brief):
+def checkout():
     source = Path(output("chezmoi", "source-path").strip())
-    root = Path(output("git", "rev-parse", "--show-toplevel", cwd=source).strip())
+    return Path(output("git", "rev-parse", "--show-toplevel", cwd=source).strip())
+
+
+def targets():
+    """(edited since chezmoi wrote them, the Machine's own files that upstream also has, the status)."""
+    status = output("chezmoi", "status", "--exclude=scripts")
+    managed = output("chezmoi", "managed", "--path-style=all", "--format=json")
+    own = own_files(status, managed, output("chezmoi", "managed", "--include=dirs"),
+                    output("chezmoi", "state", "dump", "--format=json"))
+    return edited_targets(status, managed), own, status
+
+
+def replaced(name):
+    return (f"replaced a version that the Belt did not install. A copy is in {sitekit.show(kept.REPLACED / name)}. "
+            "Move what you need to the Site kit, then delete the copy")
+
+
+def local_changes(root):
+    """Changes to upstream's files on this Machine, each with the place where it belongs."""
+    for path in sitekit.upstream_edits(root, lambda *args: output("git", *args, cwd=root)):
+        yield path, f"changed in the upstream checkout: {sitekit.place(path)}"
+    edited, own, _ = targets()
+    for path in edited:
+        yield path, f"changed after chezmoi wrote it: {sitekit.place(path)}"
+    for path in own:
+        yield path, f"yours, but upstream also has it: {sitekit.place(path)}"
+    for name in kept.waiting():
+        yield "", replaced(name)
+
+
+def site_page():
+    """What the Site kit adds, what it overrides, and what is wrong. Return the lines and the fault count."""
+    root = checkout()
+    rules = root / "references/CLAUDE.md"
+    problems = [("", text) for text in sitekit.faults(rules)]
+    adds, overrides = [], []
+    if not problems:  # chezmoi and the comparison both need files that parse
+        data = json.loads(output("chezmoi", "execute-template", sitekit.UPSTREAM))
+        ignored = set(output("chezmoi", "ignored").splitlines())
+        adds, overrides, problems = sitekit.survey(data, rules, ignored)
+        merged = json.loads(output("chezmoi", "execute-template", '{{ includeTemplate "declarations" . }}'))
+        problems.extend(("", text) for text in sitekit.pack_faults(merged))
+        problems.extend(local_changes(root))
+    lines = [f"Site kit: {sitekit.show(sitekit.SITE)}" + ("" if sitekit.SITE.is_dir() else " (none)")]
+    for title, rows in (("Adds", adds), ("Overrides (upstream -> site)", overrides), ("Problems", problems)):
+        lines += ["", title, *(f"  {name + ': ' if name else ''}{text}" for name, text in rows or [("", "none")])]
+    return lines, len(problems)
+
+
+def report(current, brief):
+    root = checkout()
     yield from git_report(root)
     try:
         project = Path(output("git", "rev-parse", "--show-toplevel", cwd=current).strip())
@@ -158,24 +210,41 @@ def report(current, brief):
             yield f"last fleet-sync: {last}"
     elif not brief:
         yield "last fleet-sync: never run"
-    status = output("chezmoi", "status", "--exclude=scripts")
-    edited = set(edited_targets(status, output("chezmoi", "managed", "--path-style=all", "--format=json")))
+    broken = list(sitekit.faults(root / "references/CLAUDE.md"))
+    if broken:  # chezmoi cannot read its templates until these are right
+        yield from (f"Site kit: {text}" for text in broken)
+        return
+    for name in kept.waiting():
+        yield replaced(name)
+    edited, own, status = targets()
     for line in status.splitlines():
         if line[3:] in edited:
-            yield f"edited deployed target: {line[3:]}"
+            yield f"edited deployed target: {line[3:]} ({sitekit.place(line[3:])})"
+        elif line[3:] in own:
+            yield f"upstream has a file that this Machine already has: {line[3:]} ({sitekit.place(line[3:])})"
         elif line[1:2].strip():
             yield f"pending target: {line[3:]}"
     data = json.loads(output("chezmoi", "execute-template", '{{ includeTemplate "declarations" . }}'))
+    broken = list(sitekit.pack_faults(data))
+    if broken:
+        yield from (f"Site kit: {text}" for text in broken)
+        return
     yield from inventory(data)
     yield from duplicates(data["platform"])
 
 
 parser = argparse.ArgumentParser(description="Report Belt and Git drift")
-parser.add_argument("--brief", action="store_true")
+parser.add_argument("--brief", action="store_true", help="print only findings")
+parser.add_argument("--site", action="store_true",
+                    help="show what the Site kit adds and overrides, and its problems (exit 1 when there are any)")
 parser.add_argument("--format", choices=["text", "agy"], default="text")
 args = parser.parse_args()
 lines = []
 try:
+    if args.site:
+        page, count = site_page()
+        print("\n".join(page))
+        sys.exit(1 if count else 0)
     current = Path.cwd()
     if args.format == "agy":
         event = json.load(sys.stdin)
@@ -185,7 +254,10 @@ try:
     lines.extend(report(current, args.brief))
 except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
     # Parse errors can contain fragments of machine-local configuration.
-    lines.append(f"fleet-check incomplete ({type(exc).__name__})")
+    step = f": {' '.join(map(str, exc.cmd[:2]))} failed" if isinstance(exc, subprocess.SubprocessError) else ""
+    lines.append(f"fleet-check incomplete ({type(exc).__name__}{step})")
+if args.site and lines:
+    sys.exit("\n".join(lines))
 if args.format == "agy":
     print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": "\n".join(lines)}}]} if lines else {}))
 elif lines:

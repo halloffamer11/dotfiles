@@ -32,7 +32,8 @@ elif name == "skills":
             source = Path(args[1]) / "skills" / skill / "SKILL.md"
             for folder in (".agents/skills", ".claude/skills", ".gemini/config/skills"):
                 target = home / folder / skill / "SKILL.md"
-                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.rmtree(target.parent, ignore_errors=True)  # as the real CLI does
+                target.parent.mkdir(parents=True)
                 shutil.copyfile(source, target)
 elif name in {"claude", "codex", "agy"}:
     assert sys.stdin.read() == ""
@@ -44,7 +45,7 @@ elif name in {"claude", "codex", "agy"}:
         args = args[2:]
         path = Path(os.environ.get("CLAUDE_CONFIG_DIR", home)) / ".claude.json"
     elif name == "codex":
-        path = home / ".codex/config.toml"
+        path = Path(os.environ.get("CODEX_HOME", home / ".codex")) / "config.toml"
     else:
         path = home / ".gemini/config/mcp_config.json"
     path.parent.mkdir(parents=True, exist_ok=True)

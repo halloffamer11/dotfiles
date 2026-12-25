@@ -1,0 +1,7 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $own := includeTemplate "machine-file" (dict "home" .chezmoi.homeDir "file" ".zshrc" "stow" "stow/zsh/.zshrc" "stdin" .chezmoi.stdin) -}}
+{{- if not (regexMatch "(?m)^[^#\\n]*(source|\\.)\\s[^#\\n]*\\.config/shell/zshrc[\"']?\\s*($|[;&|#])" $own) -}}
+# This file belongs to this Machine: you and installers can add lines. The next line loads upstream's setup.
+[ -f "$HOME/.config/shell/zshrc" ] && source "$HOME/.config/shell/zshrc"
+{{ end -}}
+{{- $own -}}

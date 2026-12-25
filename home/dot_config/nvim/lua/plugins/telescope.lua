@@ -1,0 +1,1 @@
+../../../../../stow/nvim/.config/nvim/lua/plugins/telescope.lua

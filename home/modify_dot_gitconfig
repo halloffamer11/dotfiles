@@ -1,0 +1,5 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $own := includeTemplate "machine-file" (dict "home" .chezmoi.homeDir "file" ".gitconfig" "stow" "stow/git/.gitconfig" "stdin" .chezmoi.stdin) -}}
+{{- if $own -}}{{- $own -}}{{- else -}}
+# This Machine's own Git settings. They win over upstream's, in ~/.config/git/config.
+{{ end -}}

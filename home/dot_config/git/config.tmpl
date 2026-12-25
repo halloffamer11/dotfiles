@@ -1,0 +1,6 @@
+{{- /* Upstream's settings without its owner's name and email: a Machine gives its own in ~/.gitconfig.
+       useConfigOnly: until then a commit stops with a clear message, and Git does not guess. */ -}}
+{{- $config := include (joinPath .chezmoi.workingTree "stow/git/.gitconfig") -}}
+{{- $config = regexReplaceAll "(?m)^\\[user\\]\\n([ \\t].*\\n)*" $config "[user]\n\tuseConfigOnly = true\n" -}}
+{{- if regexMatch "(?m)^\\s*(name|email)\\s*=" $config }}{{ fail "stow/git/.gitconfig: name or email outside [user]" }}{{ end -}}
+{{- $config -}}

@@ -1,3 +1,5 @@
+# Upstream's zsh setup. Your own lines go in ~/.config/fleet/site/shell.sh (a whole site)
+# or ~/.zshrc.local (this Machine). See docs/site-kit.md.
 
 # --- Completion & history (previously provided by Oh My Zsh) ---
 fpath=(~/.grok/completions/zsh $fpath)   # grok CLI completions; must precede compinit
@@ -19,46 +21,31 @@ source "$ZSH_PLUGIN_DIR/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 
 # --- Environment ---
 export EDITOR="nvim"
-export VISUAL="nvim"
 export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/.grok/bin:$PATH"     # grok CLI
 export PATH="$PATH:$HOME/.bun/bin"     # Bun global tools; keep existing providers first
+# mise finds its tools through PATH, so it comes before the tools that start below.
+if command -v mise >/dev/null 2>&1; then eval "$(mise activate zsh)"; fi
 
 # --- Prompt (Starship) ---
 eval "$(starship init zsh)"
 
 # --- Aliases ---
-# eza: ls carries the shared flags; ll/la/lt build on it via alias expansion.
+# eza: ls carries the shared flags; lt builds on it via alias expansion.
 # No theme.yml on purpose — default ANSI colors inherit the Ghostty palette.
 alias ls='eza --group-directories-first --icons=auto'
-alias ll='ls -l --git'
-alias la='ls -la --git'
 alias lt='ls --tree --level=2'
 alias pip='python3 -m pip'
-# alias dots='git -C ~/dotfiles pull --rebase && stow -d ~/dotfiles/stow -t ~ --restow */ 2>/dev/null; git -C ~/dotfiles status --short'
+# Update this Machine: the Stow way, then the chezmoi way where chezmoi owns the shell files.
 alias dots='git -C ~/dotfiles pull --rebase && make -C ~/dotfiles apply; git -C ~/dotfiles status --short'
-alias lg='lazygit'
-
-# --- Yazi: 'y' to launch, q=cd into dir, Q=stay ---
-function y() {
-	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
-	command yazi "$@" --cwd-file="$tmp"
-	IFS= read -r -d '' cwd < "$tmp"
-	[ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd"
-	rm -f -- "$tmp"
-}
+if [ -f "$HOME/.config/shell/zshrc" ]; then alias dots='fleet-sync && fleet-check'; fi
 
 # --- Tool integrations ---
 source <(fzf --zsh)
 eval "$(zoxide init zsh)"
 
-# --- WezTerm shell integration (OSC 7 cwd + OSC 133 prompt zones) ---
-# Must come after starship init: both register precmd hooks, and this one
-# needs to run last so it wraps the prompt starship just generated.
-# Guarded: silently a no-op on machine deployments without the file.
-if [ -f "$HOME/.config/wezterm/shell-integration.sh" ]; then
-  source "$HOME/.config/wezterm/shell-integration.sh"
-fi
+# --- Shared with bash, then the Site kit's shell.sh. After the lines above, so the later file wins ---
+if [ -f "$HOME/.config/shell/common.sh" ]; then source "$HOME/.config/shell/common.sh"; fi
 
 # --- Per-machine overrides (never committed) ---
 if [ -f "$HOME/.zshrc.local" ]; then

@@ -5,11 +5,14 @@
 {{- if or (stat "/usr/share/omarchy") (stat (joinPath .chezmoi.homeDir ".local/share/omarchy")) -}}{{- $platform = "omarchy" -}}{{- end -}}
 {{- else if ne .chezmoi.os "darwin" -}}{{ fail "The Belt supports macOS and Linux" }}{{- end -}}
 {{- $packs := (include ".chezmoidata/packs.toml" | fromToml).packs -}}
-{{- $site := joinPath .chezmoi.homeDir ".config/fleet/site/skills.toml" -}}
-{{- if stat $site -}}{{- $packs = mustMergeOverwrite $packs (get (include $site | fromToml) "packs" | default dict) -}}{{- end -}}
+{{- /* A Pack that only the Site kit declares needs no answer: see selected-packs. */ -}}
 {{- $names := keys $packs | sortAlpha -}}
 {{- $selected := promptMultichoiceOnce . "selectedPacks" "Packs" $names (without $names "personal") -}}
 {{- $ids := promptStringOnce . "providerIDs" "T3 Antigravity instance IDs (space-separated)" "antigravity" -}}
+{{- /* Default: yes, unless Stow still owns the files here. */ -}}
+{{- $stow := false -}}
+{{- with lstat (joinPath .chezmoi.homeDir ".config/starship.toml") }}{{ $stow = eq .type "symlink" }}{{ end -}}
+{{- $layers := promptBoolOnce . "allLayers" "Manage the shell, Git, editor and terminal files with chezmoi (no: Stow keeps them)" (not $stow) -}}
 sourceDir = {{ .chezmoi.workingTree | toJson }}
 mode = "file"
 
@@ -17,6 +20,7 @@ mode = "file"
 platform = {{ $platform | toJson }}
 selectedPacks = {{ $selected | toJson }}
 providerIDs = {{ $ids | toJson }}
+allLayers = {{ $layers }}
 {{- with get . "skillSelection" }}
 [data.skillSelection]
 {{ . | toToml }}

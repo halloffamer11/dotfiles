@@ -1,0 +1,10 @@
+{{- /* The Packs chosen at init, and every Pack that only the Site kit declares. */ -}}
+{{- $selected := .selectedPacks -}}
+{{- $upstream := .packs -}}
+{{- $site := joinPath .chezmoi.homeDir ".config/fleet/site/skills.toml" -}}
+{{- if stat $site -}}
+  {{- range keys (get (include $site | fromToml) "packs" | default dict) | sortAlpha -}}
+    {{- if not (hasKey $upstream .) }}{{ $selected = append $selected . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $selected | uniq | toJson -}}

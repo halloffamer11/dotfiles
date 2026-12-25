@@ -4,5 +4,5 @@
 {{- range regexFindAll "\\S+" .providerIDs -1 | uniq -}}
   {{- $links = append $links (joinPath ".t3/userdata/providers/antigravity" (sha256sum .) "config/mcp_config.json") -}}
 {{- end -}}
-{{- dict "platform" .platform "selectedPacks" .selectedPacks "skillSelection" (get . "skillSelection" | default dict)
+{{- dict "platform" .platform "selectedPacks" (includeTemplate "selected-packs" . | fromJson) "skillSelection" (get . "skillSelection" | default dict)
          "packs" $packs.entries "packsOverrides" $packs.overrides "mcp" $mcp.entries "mcpOverrides" $mcp.overrides "profileLinks" $links | toJson -}}

@@ -4,11 +4,11 @@
 #   make bootstrap   # fresh machine. macOS: brew packages + config/skills + audiotee/mictee.
 #                    # Linux (omarchy, linux): config/skills; system packages stay the distro's.
 #   make brew        # install/verify Brewfile packages only
-#   make apply       # reconcile configs, agent links and declared skills
+#   make apply       # reconcile configs and declared skills
 #   make configs     # restow the profile's config packages and link ~/.claude/CLAUDE.md
 #   make configs-plan  # dry run of configs: the profile, its links and any conflicts; writes nothing
 #   make test-bootstrap  # isolated-home checks of configs and skills (needs stow and make)
-#   make skills      # drop stale authored-skill links + brew-provided skill links + per-file agent links
+#   make skills      # drop stale links to skills and agents that this repo no longer has + brew-provided skill links
 #   make externals   # ensure declared skills (personal and third-party) are installed at current upstream
 #   make external-updates  # reinstall the declared skills from their sources (a hand edit to one is replaced)
 #   make update      # macOS: Brewfile packages + declared skills; Linux: declared skills only
@@ -37,8 +37,7 @@
 #   - CORE_SKILLS and PERSONAL_PACK_SKILLS select Stow skills from their respective Packs.
 #     Leave either list empty to skip its Pack.
 #   - SKILL_AGENTS: which harnesses the skills CLI installs into
-#   - agents are stowed per FILE into ~/.claude/agents (the package is flat, so folding is moot) so
-#     machine-local agents can sit alongside; an agent added by a pull appears after the next `make skills`
+#   - this repo deploys no agent definitions; ~/.claude/agents belongs to the machine
 #   - Recipes must be indented with a literal TAB (make syntax rule)
 #   - Idempotency lives in the tools: `brew bundle` no-ops when satisfied; `stow -R` re-syncs
 LOCAL_MK ?= local.mk
@@ -168,17 +167,15 @@ endif
 		else echo "LINK: .claude/CLAUDE.md => $(CURDIR)/references/CLAUDE.md"; fi
 
 skills:
-	@# Before 2026-10-01 this repo stowed its own skills into the harness skill dirs. After a
-	@# pull those links dangle, and the skills CLI replaces them.
-	@for t in $(HOME)/.claude/skills $(HOME)/.agents/skills; do for l in $$t/*; do \
-		if [ -L "$$l" ] && [ ! -e "$$l" ]; then case "$$(readlink "$$l")" in */dotfiles/agents/skills/*) rm "$$l" && echo "removed stale link $$l";; esac; fi; \
+	@# This repo once stowed its own skills and agents into the harness dirs. After a pull
+	@# those links dangle: the skills CLI replaces the skills, and the agents are retired.
+	@for t in $(HOME)/.claude/skills $(HOME)/.agents/skills $(HOME)/.claude/agents; do for l in $$t $$t/*; do \
+		if [ -L "$$l" ] && [ ! -e "$$l" ]; then case "$$(readlink "$$l")" in */dotfiles/agents|*/dotfiles/agents/*) rm "$$l" && echo "removed stale link $$l";; esac; fi; \
 	done; done
 	@# hunk-review ships inside Homebrew's hunk; without both, it is skipped and the rest goes on.
 	@hunk="$$(command -v brew >/dev/null 2>&1 && brew --prefix hunk 2>/dev/null)/libexec/skills/hunk-review"; \
 	if [ -d "$$hunk" ]; then mkdir -p $(HOME)/.claude/skills && ln -sfn "$$hunk" $(HOME)/.claude/skills/hunk-review && echo "linked hunk-review"; \
 	else echo "notice: Homebrew's hunk is not installed, so the optional hunk-review skill is skipped"; fi
-	@[ -L $(HOME)/.claude/agents ] && rm $(HOME)/.claude/agents || true
-	mkdir -p $(HOME)/.claude/agents && (cd $(CURDIR)/agents && stow -t $(HOME)/.claude/agents -R agents)
 
 .PHONY: mattpocock-skills
 mattpocock-skills:
@@ -247,4 +244,5 @@ test-recorder:
 
 .PHONY: test-chezmoi
 test-chezmoi:
-	@python3 tests/chezmoi/smoke.py
+	@python3 -B tests/chezmoi/smoke.py
+	@python3 -B tests/chezmoi/site_kit.py
