@@ -12,7 +12,7 @@ authored skills from the core Pack (`halloffamer11/skills`) and the personal Pac
 - chezmoi's source is `home/`; its declarations are in `home/.chezmoidata/`. A link in
   `home/` points to the one copy in `stow/`, so that Machines on Stow and on chezmoi share it. Run `make test-chezmoi` to rehearse it.
 - `docs/site-kit.md` says what belongs to upstream and what belongs to a site or a machine.
-  `docs/capabilities.md` says what each Platform promises.
+  `docs/leave-stow.md` moves a Mac from Stow to chezmoi. `docs/capabilities.md` says what each Platform promises.
 - Edit an authored skill in its Pack and push it. Chezmoi selects Packs in
   `home/.chezmoidata/packs.toml`, and `fleet-sync` refreshes installed skills.
   The Stow fallback selects skills in the Makefile. Use `make external-updates`

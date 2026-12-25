@@ -16,8 +16,8 @@ LAYERS = ("nvim", "yazi", "starship", "ghostty", "git", "claude", "zsh")
 class Machine:
     """A disposable HOME, a local upstream that it cannot push to, and stub installers."""
 
-    def __init__(self, temp):
-        self.temp, self.home, self.upstream = temp, temp / "a home", temp / "upstream"
+    def __init__(self, temp, home="a home"):
+        self.temp, self.home, self.upstream = temp, temp / home, temp / "upstream"
         self.site, self.source = self.home / ".config/fleet/site", self.home / ".local/share/chezmoi"
         bins, self.pack = temp / "bin", temp / "pack"
         for folder in (self.home, self.upstream, bins):

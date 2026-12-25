@@ -101,7 +101,7 @@ configuration and refreshes the declared skills.
 2. `make -C ~/dotfiles doctor`, and fix each `ACTION` line it prints.
 
 If this machine changes the linked files (your lines, or an installer's), `dots` can stop at a
-conflict. It also replaces a hand-edited skill, without a copy. [Move it to chezmoi](site-kit.md#move-a-mac-from-the-stow-links): the changes then have their own place.
+conflict. It also replaces a hand-edited skill, without a copy. [Move it to chezmoi](leave-stow.md): the changes then have their own place.
 
 ## Maintenance
 
@@ -141,7 +141,7 @@ Run these from any directory, the same on every profile:
 chezmoi deploys the Belt on three Platforms, detected like the
 Make profiles: `macos`, `omarchy` and `linux` (any other Linux). Its source is
 `home/`. The Make targets above remain the Stow fallback. Give each deployed
-path one owner. [site-kit.md](site-kit.md#move-a-mac-from-the-stow-links) moves an occupied Mac.
+path one owner. [leave-stow.md](leave-stow.md) moves an occupied Mac.
 
 Init asks who owns the shell, Git, Neovim, Starship, Yazi, Ghostty, borders and
 statusline files: chezmoi or Stow. The default is Stow where Stow's links exist, so a

@@ -5,7 +5,7 @@
   leave-stow.py --apply      save the present files, then run chezmoi apply
   leave-stow.py --undo DIR   put the saved files and links back
 
-The old checkout is only read, never changed. docs/site-kit.md has the full steps.
+The old checkout is only read, never changed. docs/leave-stow.md has the full steps.
 It runs with the Python 3.9 of macOS, because the Belt's own Python arrives with the first apply.
 """
 import datetime
@@ -153,7 +153,7 @@ def survey():
         lines.append(f"Old checkout: {old}")
         if names:
             lines += ["It has contents that upstream never had. They do NOT become active after the move.",
-                      "Put what you need in the place that docs/site-kit.md names:", *(f"  {n}" for n in names)]
+                      "Put what you need in the place that docs/leave-stow.md names:", *(f"  {n}" for n in names)]
     return {"files": files, "checkouts": checkouts, "edits": edits}, lines
 
 

@@ -2,7 +2,7 @@
 
 **First check who owns your files.** Run `ls -l ~/.zshrc ~/.gitconfig`. An arrow to `dotfiles/stow/` means
 that Stow owns them: each edit there, also `git config --global`, changes upstream's file. Do not
-follow the rest of this guide yet. On a Mac, [move from the Stow links](#move-a-mac-from-the-stow-links) first.
+follow the rest of this guide yet. On a Mac, [move from Stow to chezmoi](leave-stow.md) first.
 On Omarchy, Bash stays on Stow for now: use `~/.bashrc.local` and `~/.gitconfig.local`, and `dots` to update.
 
 **Never edit a file that upstream owns.** Upstream then updates without a conflict, because
@@ -144,48 +144,3 @@ git diff '@{upstream}...my-changes'     # move what you need to the Site kit
 ```
 
 A change that is good for every site belongs upstream: send it there as a pull request.
-
-## Move a Mac from the Stow links
-
-With Stow, `~/.zshrc` and the other files are links into `~/dotfiles`. Each local edit, also one by an
-installer, then changes upstream's files, and `git pull` can conflict. chezmoi writes copies instead.
-
-**Do not run `dots` first, and do not repair a conflict in `~/dotfiles`.** The move uses a new checkout
-and only reads the old one. Until step 6, `~/.zshrc` and `~/.gitconfig` are still links into the old checkout:
-do not add lines to them.
-
-1. Install the two tools: `brew install chezmoi mise`.
-2. Get upstream in a new checkout, and block an accidental push from it. This writes only the
-   checkout and chezmoi's own settings. The first line keeps a conflict in `~/.gitconfig` out of the way.
-
-   ```
-   export GIT_CONFIG_GLOBAL=/dev/null
-   chezmoi init https://github.com/halloffamer11/dotfiles.git
-   git -C "$(chezmoi source-path)" remote set-url --push origin no-push
-   unset GIT_CONFIG_GLOBAL
-   ```
-
-   Choose the Packs. To the question about the shell, Git, editor and terminal files, answer **no**: step 6 changes it.
-3. See what would change. This changes no file of yours:
-
-   ```
-   python3 "$(chezmoi source-path)/../scripts/leave-stow.py"
-   ```
-
-   It lists your own files that chezmoi changes, and each file in the old checkout with contents that upstream never had.
-   It does not list a file that you deleted there, or one that Git ignores, except `local.mk`.
-4. Put the lines that you need from those files in the Site kit. Lines for this Machine only go in
-   `~/.zshrc.local` and `~/.gitconfig.local`. Your Git name and email are usually among them.
-5. If it says `Stop`, move the named file or link aside.
-6. Move: the same command with `--apply`. It first saves each file and link that it replaces, and your
-   edits from the old checkout. It prints the folder, the command that goes back (`--undo`), and your Git name and email.
-   A file that you listed in `ignore` stays a link into the old checkout: replace it with a copy, for example
-   `cp -L ~/FILE ~/FILE.new && mv ~/FILE.new ~/FILE`.
-7. Open a new terminal. Run `fleet-check --site`, then `fleet-check`.
-
-`--undo` puts the old files and links back, and saves what you changed since. Tools, skills and MCP entries stay.
-It does not touch a file that was in `ignore` when you ran `--apply`. To give such a file back to Stow, move your copy aside and run
-`make -C ~/dotfiles configs`.
-
-`fleet-check` then names each tool that both Homebrew and mise installed. Remove one of the two when
-the new one works. The WezTerm, Hammerspoon and Herdr app files stay with Stow. Keep `~/dotfiles` while you use them.

@@ -88,6 +88,14 @@ SKILLS_CLI = DISABLE_TELEMETRY=1 npx -y skills@latest
 # True when chezmoi (the Belt) deploys ~/.claude/CLAUDE.md; then `configs` leaves it to chezmoi.
 BELT_OWNS_RULES = command -v chezmoi >/dev/null 2>&1 && \
 	chezmoi managed --include=files --path-style=relative 2>/dev/null | grep -qx '.claude/CLAUDE.md'
+# "true" when chezmoi owns every Layer that it has (docs/site-kit.md). Then `apply` leaves those
+# files and the skills to fleet-sync, and Stow keeps only the packages that chezmoi does not have.
+BELT_LAYERS := $(shell command -v chezmoi >/dev/null 2>&1 && HOME="$(HOME)" chezmoi execute-template '{{ get . "allLayers" | default false }}' 2>/dev/null)
+ifeq ($(BELT_LAYERS),true)
+STOW_PACKAGES = $(filter-out borders claude ghostty git nvim starship yazi zsh,$(CONFIG_PACKAGES))
+else
+STOW_PACKAGES = $(CONFIG_PACKAGES)
+endif
 
 .PHONY: bootstrap preflight conflicts doctor brew apply configs configs-plan skills externals external-updates update audiotee mictee meeting-notes test-recorder test-meeting-notes test-bootstrap
 
@@ -125,7 +133,12 @@ apply: configs skills externals
 
 configs:
 	@echo "profile: $(PROFILE)"
-	stow -d $(CURDIR)/stow -t $(HOME) -R $(CONFIG_PACKAGES)
+ifeq ($(BELT_LAYERS),true)
+	@echo "chezmoi owns the shell, Git, editor and terminal files here. Update them with: fleet-sync"
+endif
+ifneq ($(strip $(STOW_PACKAGES)),)
+	stow -d $(CURDIR)/stow -t $(HOME) -R $(STOW_PACKAGES)
+endif
 	@[ -z "$(strip $(UNSELECTED_PACKAGES))" ] || echo "not selected for $(PROFILE): $(strip $(UNSELECTED_PACKAGES))"
 ifeq ($(PROFILE),macos)
 	@if [ -d $(HOME)/.hammerspoon ] && [ ! -L $(HOME)/.hammerspoon ]; then \
@@ -152,7 +165,12 @@ configs-plan:
 	@echo "profile: $(PROFILE) (detected $(DETECTED_PROFILE))"
 	@echo "packages: $(CONFIG_PACKAGES)"
 	@[ -z "$(strip $(UNSELECTED_PACKAGES))" ] || echo "not selected: $(strip $(UNSELECTED_PACKAGES))"
-	@stow -n -v -d $(CURDIR)/stow -t $(HOME) -R $(CONFIG_PACKAGES) 2>&1 | grep -v '^WARNING: in simulation mode' || true
+ifeq ($(BELT_LAYERS),true)
+	@echo "skip: the packages that chezmoi owns: $(filter-out $(STOW_PACKAGES),$(CONFIG_PACKAGES))"
+endif
+ifneq ($(strip $(STOW_PACKAGES)),)
+	@stow -n -v -d $(CURDIR)/stow -t $(HOME) -R $(STOW_PACKAGES) 2>&1 | grep -v '^WARNING: in simulation mode' || true
+endif
 ifeq ($(PROFILE),macos)
 	@if [ -e $(HOME)/.hammerspoon ] && [ ! -L $(HOME)/.hammerspoon ]; then echo "CONFLICT: ~/.hammerspoon is a real directory"; \
 		elif [ "$$(readlink $(HOME)/.hammerspoon)" = $(CURDIR)/stow/hammerspoon/.hammerspoon ]; then echo "in place: .hammerspoon"; \
@@ -183,6 +201,10 @@ ifneq ($(strip $(MATTPOCOCK_SKILLS)),)
 	$(SKILLS_CLI) add mattpocock/skills --skill $(MATTPOCOCK_SKILLS) --agent $(SKILL_AGENTS) -g -y
 endif
 
+ifeq ($(BELT_LAYERS),true)
+externals:
+	@echo "skipped: the declared skills (fleet-sync updates them)"
+else
 externals: mattpocock-skills
 	@# These declarations are desired state: add installs a missing skill and refreshes an existing one.
 ifneq ($(strip $(CORE_SKILLS)),)
@@ -192,6 +214,7 @@ ifneq ($(strip $(PERSONAL_PACK_SKILLS)),)
 	$(SKILLS_CLI) add halloffamer11/skills-personal --skill $(PERSONAL_PACK_SKILLS) --agent $(SKILL_AGENTS) -g -y
 endif
 	$(SKILLS_CLI) add blader/humanizer --skill humanizer --agent $(SKILL_AGENTS) -g -y
+endif
 
 # Reinstall from the declared sources so old lock entries migrate to the new Pack.
 external-updates: externals
@@ -246,3 +269,4 @@ test-recorder:
 test-chezmoi:
 	@python3 -B tests/chezmoi/smoke.py
 	@python3 -B tests/chezmoi/site_kit.py
+	@python3 -B tests/chezmoi/laptop.py
