@@ -28,7 +28,8 @@ MEMORY = ".config/chezmoi/chezmoistate.boltdb"  # what chezmoi wrote before
 # also written its own data there since. A copy is saved for you.
 OTHERS = [".claude.json", ".codex/config.toml", ".gemini/config/mcp_config.json", ".agents/.skill-lock.json",
           ".agents/skills", ".claude/skills", ".codex/skills", ".gemini/config/skills"]
-ENTRY = (".zshrc", ".zprofile", ".gitconfig")  # a new terminal and every Git command read these
+# A new terminal and every Git command read these.
+ENTRY = (".zshrc", ".zprofile", ".gitconfig") if sys.platform == "darwin" else (".gitconfig",)
 # mise installs the tools during the first apply; its shims must be found right after. A conflict
 # in the linked ~/.gitconfig stops every Git command, so ours do not read it.
 ENV = {**os.environ, "PATH": f"{HOME}/.local/share/mise/shims:{os.environ['PATH']}",
@@ -141,11 +142,10 @@ def survey():
     folders = chezmoi("managed", "--include=dirs").splitlines()
     files = [p for p in chezmoi("managed", "--exclude=dirs,scripts").splitlines() if p not in folders]
     stop_if_blocked(files, folders)
-    held = [p for p in ENTRY if p not in files and (HOME / p).is_symlink() and stow_checkout(HOME / p)]
+    held = [p for p in ENTRY if p not in files]
     if held:
-        sys.exit("\n".join(["Stop: these are links into the old checkout, and the Site kit's ignore file keeps them so:",
-                            *(f"  ~/{p}" for p in held),
-                            "Take them out of ignore for the move. You can put them back after it. Nothing changed."]))
+        sys.exit("\n".join(["Stop: the Site kit's ignore file has these. The move needs them:", *(f"  ~/{p}" for p in held),
+                            "Take them out of ignore. You can put them back after the move. Nothing changed."]))
     status = {line[3:] for line in chezmoi("status", "--exclude=scripts").splitlines() if line[1:2] in ("M", "D")}
     links = [p for p in files if (HOME / p).is_symlink()]
     checkouts = sorted({str(c) for c in (stow_checkout(HOME / p) for p in links) if c})
@@ -185,10 +185,13 @@ def apply(facts):
         print("These links still use the old checkout. Keep it, or replace a link with a copy of its file:",
               *(f"  {p}" for p in left), sep="\n")
     after = {**os.environ, "PATH": ENV["PATH"]}
-    checks = [["git", "config", "--list"],
-              *(["zsh", "-n", str(HOME / p)] for p in (*ENTRY[:2], ".zshrc.local") if (HOME / p).exists() and shutil.which("zsh"))]
+    shell = [HOME / p for p in (".zshrc", ".zprofile", ".zshrc.local", ".config/fleet/site/shell.sh")
+             if sys.platform == "darwin" and (HOME / p).exists()]
+    checks = [["git", "config", "--list"], *(["zsh", "-n", str(p)] for p in shell)]
     broken = [(c, r.stderr.strip()) for c in checks for r in [subprocess.run(
         c, cwd=str(HOME), env=after, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)] if r.returncode]
+    broken += [([str(p)], f"line {n} sets the old `dots`. Remove it: upstream's `dots` runs fleet-sync") for p in shell
+               for n, line in enumerate(p.read_text(errors="replace").splitlines(), 1) if re.match(r"\s*alias dots=", line)]
     if broken:
         sys.exit("\n".join(["leave-stow: the files are in place, but these do not work. Keep this terminal open. Correct them, or go back.",
                             *(f"  {' '.join(c)}: {error}" for c, error in broken)]))
@@ -239,6 +242,9 @@ def main(args):
     for tool in ("git", "chezmoi", "mise"):
         if not shutil.which(tool, path=ENV["PATH"]):
             sys.exit(f"leave-stow: {tool} is missing. Install it first.")
+    for name, usual in (("XDG_CONFIG_HOME", HOME / ".config"), ("XDG_DATA_HOME", HOME / ".local/share")):
+        if os.environ.get(name) and Path(os.environ[name]) != usual:
+            sys.exit(f"Stop: {name} is not {usual}. This move does not support that. Nothing changed.")
     facts, lines = survey()
     print("\n".join(lines))
     if args:

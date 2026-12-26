@@ -123,9 +123,24 @@ def story(m, log, old):
     edits = {n: (m.old / n).read_text() for n in ("stow/zsh/.zshrc", "stow/git/.gitconfig", "references/CLAUDE.md")}
 
     # The guide, in order.
-    m.env["GIT_CONFIG_GLOBAL"] = os.devnull
-    assert m.init() == "false"
-    del m.env["GIT_CONFIG_GLOBAL"]
+    page = (REPO / "docs/leave-stow.md").read_text()
+    block = page.split("\n2. ")[1].split("```")[1].replace(
+        "chezmoi init https://github.com/halloffamer11/dotfiles.git", f"chezmoi init --promptDefaults --no-tty '{m.upstream}'")
+    assert str(m.upstream) in block
+
+    def step2():
+        text = m.run("sh", "-c", block)
+        assert ("Ready for step 3" in text) != ("STOP" in text), text
+        return "Ready for step 3" in text
+
+    m.env["XDG_CONFIG_HOME"] = str(m.home / "elsewhere")
+    assert not step2() and not (m.home / "elsewhere").exists()
+    del m.env["XDG_CONFIG_HOME"]
+    m.source.mkdir(parents=True)  # what a network error leaves
+    assert step2()
+    assert not step2()  # chezmoi is in use now
+    assert "pushurl = no-push\n" in (m.source / ".git/config").read_text()  # Git cannot read a conflicted ~/.gitconfig here
+    assert m.run("chezmoi", "execute-template", "{{ .allLayers }}") == "false"
 
     def move(*args, code=0):
         return m.run("/usr/bin/python3", m.source / "scripts/leave-stow.py", *args, code=code)
@@ -135,17 +150,24 @@ def story(m, log, old):
     m.write(m.site / "ignore", ".gitconfig\n")
     has(move(code=1), "Stop:", "~/.gitconfig", "Nothing changed")
     (m.site / "ignore").unlink()
+    m.env["XDG_CONFIG_HOME"] = str(m.home / "elsewhere")
+    has(move("--apply", code=1), "Stop: XDG_CONFIG_HOME", "Nothing changed")
+    del m.env["XDG_CONFIG_HOME"]
     m.write(m.site / "rules.md", "Site rule.\n")
     m.write(m.site / "shell.sh", "alias lg='lazygit --site'\n")
     m.write(m.home / ".gitconfig.local", "[user]\n\tname = Me\n\temail = me@site.invalid\n[http]\n\tproxy = http://proxy.invalid:1\n")
     if m.habit == "direct":
-        config = (m.home / ".gitconfig.local").read_text()
-        m.write(m.home / ".gitconfig.local", "<<<<<<< conflict\n")
+        good = {m.home / ".gitconfig.local": "<<<<<<< conflict\n", m.site / "shell.sh": "<<<<<<< conflict\n",
+                m.home / ".zshrc.local": "alias dots='git pull'\n"}
+        for path, bad in good.items():
+            good[path] = path.read_text()
+            path.write_text(bad)
         text = move("--apply", code=1)
-        has(text, "git config --list", "Keep this terminal open")
+        has(text, "git config --list", "Keep this terminal open", "shell.sh", ".zshrc.local: line 1 sets the old `dots`")
         assert "Done." not in text
         move("--undo", Path(next(line for line in text.splitlines() if line.startswith("Saved the present")).split(" in ")[1]))
-        m.write(m.home / ".gitconfig.local", config)
+        for path, right in good.items():
+            path.write_text(right)
     done = move("--apply")
     has(done, "Your Git name and email are now: Me <me@site.invalid>")
     saved = Path(next(line for line in done.splitlines() if line.startswith("Saved the present")).split(" in ")[1])

@@ -10,7 +10,6 @@ also one by an installer or `git config --global`, changes upstream's file. Afte
 
 - Do not run `dots` or `make apply`, and do not repair a conflict in `~/dotfiles`. The move only reads that folder.
 - Do not add lines to `~/.zshrc` or `~/.gitconfig` until step 5 is done.
-- `ls -d ~/.local/share/chezmoi ~/.config/chezmoi` must find nothing. If it finds something, chezmoi is already in use here: stop, and do not follow these steps.
 - If Git needs a proxy or a certificate file here, set both in this terminal first, because step 2
   hides your `~/.gitconfig`: `export HTTPS_PROXY=...` and `export GIT_SSL_CAINFO=...`
 - Use one terminal for all steps, and keep it open until step 6 is good.
@@ -22,14 +21,20 @@ also one by an installer or `git config --global`, changes upstream's file. Afte
 
    ```
    ( export GIT_CONFIG_GLOBAL=/dev/null
+     [ "${XDG_CONFIG_HOME:-$HOME/.config}" = "$HOME/.config" ] &&
+     [ "${XDG_DATA_HOME:-$HOME/.local/share}" = "$HOME/.local/share" ] &&
+     [ ! -e ~/.config/chezmoi ] && [ -z "$(ls -A ~/.local/share/chezmoi 2>/dev/null)" ] &&
      chezmoi init https://github.com/halloffamer11/dotfiles.git &&
-     ls ~/.local/share/chezmoi/scripts/leave-stow.py &&
-     git -C ~/.local/share/chezmoi remote set-url --push origin no-push )
+     git -C ~/.local/share/chezmoi remote set-url --push origin no-push &&
+     [ -f ~/.local/share/chezmoi/scripts/leave-stow.py ] &&
+     echo "Ready for step 3" || echo "STOP: do not continue" )
    ```
 
    It asks three questions. Packs of skills: choose. T3 Antigravity instance IDs: press Enter.
    The shell, Git, editor and terminal files: **no**, because step 5 changes it.
-   At the end it must print the path of `leave-stow.py`. If not, stop here.
+   It must end with `Ready for step 3`. `STOP` with no other message means that chezmoi is already in use here, or that
+   your `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is not the usual folder: these steps are then not for this Mac.
+   After a network error you can paste the lines again.
 3. See what would change:
 
    ```
@@ -38,7 +43,7 @@ also one by an installer or `git config --global`, changes upstream's file. Afte
 
    It lists your files that chezmoi changes, and each file in `~/dotfiles` with contents that upstream never had.
    It does not list a file that you deleted there, or one that Git ignores, except `local.mk`.
-   If it says `Stop`, move the named file or link aside.
+   If it says `Stop`, do what it says. Never move `~/.zshrc`, `~/.zprofile` or `~/.gitconfig` aside, and do not put them in `ignore` before the move.
 4. Put the lines that you want to keep from those files in one of these places. Create the file if it is not there.
 
    | Lines | Place |
@@ -57,10 +62,11 @@ also one by an installer or `git config --global`, changes upstream's file. Afte
    ```
 
    It saves each file that it replaces and your edits from `~/dotfiles`. **Write down the line `To go back: ...`.**
-   It must end with your correct Git name and email, and `Done`. If it says that something does not work, correct that file or go back.
+   It must end with your correct Git name and email, and `Done`. If it says that something does not work, correct that file and continue with step 6, or go back.
    A file that you listed in the Site kit's `ignore` stays a link into `~/dotfiles`. Replace it with a copy:
    `f=~/FILE; t=$(mktemp "$f.XXXXXX") && cp -pL "$f" "$t" && mv "$t" "$f"`
-6. Open a new terminal. Run `fleet-check --site`, then `fleet-check`. They name each problem and the place to correct it.
+6. Open a new terminal. `alias dots` must show `fleet-sync && fleet-check`. If not, remove the old `alias dots=` line from your own files.
+   Then run `fleet-check --site` and `fleet-check`. They name each problem and the place to correct it.
    When a tool comes from both Homebrew and mise, remove one of the two. Then close every old terminal: they still have the old `dots`.
 
 ## After the move
