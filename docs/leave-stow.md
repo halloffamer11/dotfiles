@@ -23,7 +23,7 @@ also one by an installer or `git config --global`, changes upstream's file. Afte
    ( export GIT_CONFIG_GLOBAL=/dev/null
      [ "${XDG_CONFIG_HOME:-$HOME/.config}" = "$HOME/.config" ] &&
      [ "${XDG_DATA_HOME:-$HOME/.local/share}" = "$HOME/.local/share" ] &&
-     [ ! -e ~/.config/chezmoi ] && [ -z "$(ls -A ~/.local/share/chezmoi 2>/dev/null)" ] &&
+     { rmdir ~/.local/share/chezmoi 2>/dev/null; [ ! -e ~/.local/share/chezmoi ]; } && [ ! -e ~/.config/chezmoi ] &&
      chezmoi init https://github.com/halloffamer11/dotfiles.git &&
      git -C ~/.local/share/chezmoi remote set-url --push origin no-push &&
      [ -f ~/.local/share/chezmoi/scripts/leave-stow.py ] &&
@@ -34,7 +34,7 @@ also one by an installer or `git config --global`, changes upstream's file. Afte
    The shell, Git, editor and terminal files: **no**, because step 5 changes it.
    It must end with `Ready for step 3`. `STOP` with no other message means that chezmoi is already in use here, or that
    your `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is not the usual folder: these steps are then not for this Mac.
-   After a network error you can paste the lines again.
+   After a network error you can paste the lines again: `rmdir` removes only the empty folder that the error left.
 3. See what would change:
 
    ```

@@ -136,7 +136,9 @@ def story(m, log, old):
     m.env["XDG_CONFIG_HOME"] = str(m.home / "elsewhere")
     assert not step2() and not (m.home / "elsewhere").exists()
     del m.env["XDG_CONFIG_HOME"]
-    m.source.mkdir(parents=True)  # what a network error leaves
+    m.write(m.source / "mine", "")
+    assert not step2() and (m.source / "mine").exists()  # another checkout, without chezmoi's settings
+    (m.source / "mine").unlink()  # an empty folder is what a network error leaves
     assert step2()
     assert not step2()  # chezmoi is in use now
     assert "pushurl = no-push\n" in (m.source / ".git/config").read_text()  # Git cannot read a conflicted ~/.gitconfig here
@@ -158,13 +160,13 @@ def story(m, log, old):
     m.write(m.home / ".gitconfig.local", "[user]\n\tname = Me\n\temail = me@site.invalid\n[http]\n\tproxy = http://proxy.invalid:1\n")
     if m.habit == "direct":
         good = {m.home / ".gitconfig.local": "<<<<<<< conflict\n", m.site / "shell.sh": "<<<<<<< conflict\n",
-                m.home / ".zshrc.local": "alias dots='git pull'\n"}
+                m.home / ".zshrc.local": "alias dots='fleet-sync'\nalias dots='git pull'\n"}
         for path, bad in good.items():
             good[path] = path.read_text()
             path.write_text(bad)
         text = move("--apply", code=1)
-        has(text, "git config --list", "Keep this terminal open", "shell.sh", ".zshrc.local: line 1 sets the old `dots`")
-        assert "Done." not in text
+        has(text, "git config --list", "Keep this terminal open", "shell.sh", ".zshrc.local: line 2 sets the old `dots`")
+        assert "Done." not in text and "line 1 sets" not in text
         move("--undo", Path(next(line for line in text.splitlines() if line.startswith("Saved the present")).split(" in ")[1]))
         for path, right in good.items():
             path.write_text(right)

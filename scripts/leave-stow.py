@@ -191,7 +191,7 @@ def apply(facts):
     broken = [(c, r.stderr.strip()) for c in checks for r in [subprocess.run(
         c, cwd=str(HOME), env=after, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)] if r.returncode]
     broken += [([str(p)], f"line {n} sets the old `dots`. Remove it: upstream's `dots` runs fleet-sync") for p in shell
-               for n, line in enumerate(p.read_text(errors="replace").splitlines(), 1) if re.match(r"\s*alias dots=", line)]
+               for n, line in enumerate(p.read_text(errors="replace").splitlines(), 1) if re.match(r"\s*alias dots=(?!.*fleet-sync)", line)]
     if broken:
         sys.exit("\n".join(["leave-stow: the files are in place, but these do not work. Keep this terminal open. Correct them, or go back.",
                             *(f"  {' '.join(c)}: {error}" for c, error in broken)]))
